@@ -127,8 +127,9 @@
     say(detail || label);
     saveBtn.setAttribute("aria-label", detail || label);
     clearTimeout(resetTimer);
-    resetTimer = setTimeout(function () { saveLabel.textContent = saveIdleLabel; saveBtn.classList.remove("flashing"); savebox.classList.remove("flash-error"); fnameNote.textContent = ""; saveBtn.setAttribute("aria-label", saveIdleName); }, 2500);
+    resetTimer = setTimeout(function () { saveLabel.textContent = saveIdleLabel; saveBtn.classList.remove("flashing"); savebox.classList.remove("flash-error"); fnameNote.textContent = ""; saveBtn.setAttribute("aria-label", saveName()); }, 2500);
   }
+  function saveName() { return saveIdleName + (saveBtn.classList.contains("unsaved") ? ", not exported yet" : ""); }
   function fileName() {
     var n = fname.value.replace(/[\u0000-\u001f\\\/:*?"<>|]/g, "").replace(/\.txt$/i, "").replace(/^[\s.]+|[\s.]+$/g, "");
     return (n || "title") + ".txt";
@@ -166,6 +167,45 @@
 
   fname.addEventListener("input", syncSave);
 
+  // Browser only (the Mac, iPhone and iPad apps save to real files, so none of this runs there). Three safety nets for
+  // text that has not been exported yet: a draft kept in this browser and put back next visit, a quiet dot on the
+  // .txt button, and the browser's own leave-site prompt, which is attached only while such text exists.
+  var DRAFT_KEY = "syl-draft", exportedText = "", draftTimer = null, leaveOn = false;
+  function draftEnabled() { return !host && Boolean(preferenceStorage) && load("syl-keepdraft") !== "off"; }
+  function unexported() { return !host && ed.value !== "" && ed.value !== exportedText; }
+  function onLeave(e) { if (!unexported()) return; e.preventDefault(); e.returnValue = ""; return ""; }
+  function syncUnexported() {
+    if (host) return;
+    var dirty = unexported();
+    saveBtn.classList.toggle("unsaved", dirty);
+    if (!saveBtn.classList.contains("flashing")) saveBtn.setAttribute("aria-label", saveName());
+    if (dirty !== leaveOn && typeof window.addEventListener === "function" && typeof window.removeEventListener === "function") {
+      leaveOn = dirty;
+      if (dirty) window.addEventListener("beforeunload", onLeave); else window.removeEventListener("beforeunload", onLeave);
+    }
+  }
+  function saveDraft() {
+    clearTimeout(draftTimer);
+    if (!draftEnabled()) return;
+    try {
+      if (!ed.value && !fname.value) preferenceStorage.removeItem(DRAFT_KEY);
+      else preferenceStorage.setItem(DRAFT_KEY, JSON.stringify({ text: ed.value, name: fname.value, clean: !unexported() }));
+    } catch (_) {} // storage full or blocked: the other two safety nets still work
+  }
+  function dropDraft() { clearTimeout(draftTimer); try { if (preferenceStorage) preferenceStorage.removeItem(DRAFT_KEY); } catch (_) {} }
+  function draftChanged() {
+    if (host) return;
+    syncUnexported();
+    if (!draftEnabled()) return;
+    clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 400);
+  }
+  function markExported(text) { exportedText = text; syncUnexported(); saveDraft(); }
+  fname.addEventListener("input", draftChanged);
+  if (!host) {
+    window.addEventListener("pagehide", saveDraft);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveDraft(); });
+  }
+
   function localSave() {
     var blob = new Blob([exportText()], { type: "text/plain;charset=utf-8" });
     var url = URL.createObjectURL(blob);
@@ -176,6 +216,7 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    markExported(ed.value);
     flash("Done", "Done " + fileName());
   }
 
@@ -196,9 +237,10 @@
 
   saveBtn.addEventListener("click", function () {
     if (!ed.value) { say("Nothing to save yet."); return; }
+    var snap = ed.value; // the text this export carries, even if typing goes on while a share sheet is open
     var sharing = downloads ? null : shareFile();
     if (sharing) {
-      sharing.then(function () { flash("Done", "Done " + fileName()); }).catch(function (e) {
+      sharing.then(function () { markExported(snap); flash("Done", "Done " + fileName()); }).catch(function (e) {
         if (e && e.name === "AbortError") return; // the sheet was dismissed
         localSave();
       });
@@ -206,7 +248,7 @@
     }
     if (!downloads) { localSave(); return; }
     downloads.save({ filename: fileName(), data: exportText() }).then(function () {
-      flash("Done", "Done " + fileName());
+      markExported(snap); flash("Done", "Done " + fileName());
     }).catch(function (e) {
       if (e && e.code === "declined") return;
       flash("Couldn\u2019t save", undefined, true);
@@ -234,7 +276,7 @@
     ed.scrollTop = 0;
     render(); syncSave();
     if (rhymeCtl) rhymeCtl.refresh();
-    if (host) host.textChanged(ed.value);
+    if (host) host.textChanged(ed.value); else draftChanged();
     say("Syllable counts removed.");
   });
   stripNo.addEventListener("click", function () { hideStrip(); ed.focus(); });
@@ -261,6 +303,7 @@
       fname.value = (file.name || "").replace(/\.txt$/i, "");
       ed.scrollTop = 0;
       render(); syncSave();
+      if (!host) { exportedText = ed.value; draftChanged(); } // an opened file is already on disk
       if (rhymeCtl) rhymeCtl.refresh(); // the rhymed-word mark follows the new text
       say("Opened " + (file.name || "file") + (cleaned ? ". Syllable counts removed." : "."));
       offerStrip(found.looks && !cleaned ? found : null);
@@ -296,7 +339,7 @@
   savebox.hidden = false; // the filename field and .txt export work in a browser and in the Mac app
   syncSave();
 
-  ed.addEventListener("input", function () { if (stripFor && ed.value !== stripFor.before) hideStrip(); render(); syncSave(); if (host) host.textChanged(ed.value); });
+  ed.addEventListener("input", function () { if (stripFor && ed.value !== stripFor.before) hideStrip(); render(); syncSave(); if (host) host.textChanged(ed.value); else draftChanged(); });
   ed.addEventListener("scroll", function () { gutter.scrollTop = ed.scrollTop; });
   var root = document.documentElement;
   var sysTheme = root.getAttribute("data-theme");
@@ -498,6 +541,7 @@
     syncSave();
     if (rhymeCtl) rhymeCtl.refresh();
     if (host) host.textChanged(ed.value); // the fallback clear sets the value without an input event
+    else { exportedText = ""; syncUnexported(); dropDraft(); } // erasing also erases the kept draft
   }
   clearBtn.addEventListener("click", function () {
     // In the Mac app the button (a "+") starts a new document, like File > New; nothing is erased.
@@ -720,6 +764,30 @@
     clearTimeout(noteTimer);
     if (text && !(options && options.sticky)) {
       noteTimer = setTimeout(function () { hostNote.hidden = true; hostNote.textContent = ""; }, 12000);
+    }
+  }
+
+  // Browser only: put back the draft kept from the last visit, and say so on the notice line (erasing with the skull discards it).
+  var draftToggle = document.getElementById("draftToggle"), draftOpt = document.getElementById("draftOpt");
+  if (!host) {
+    draftOpt.hidden = false;
+    draftToggle.checked = load("syl-keepdraft") !== "off";
+    draftToggle.addEventListener("change", function () {
+      store("syl-keepdraft", draftToggle.checked ? "on" : "off");
+      if (draftToggle.checked) saveDraft(); else dropDraft();
+      say(draftToggle.checked ? "Draft kept on this device." : "Draft turned off. The saved copy was removed.");
+    });
+    if (draftEnabled() && !ed.value) {
+      var kept = null;
+      try { kept = JSON.parse(preferenceStorage.getItem(DRAFT_KEY) || "null"); } catch (_) {}
+      if (kept && typeof kept.text === "string" && (kept.text || kept.name)) {
+        ed.value = kept.text;
+        fname.value = typeof kept.name === "string" ? kept.name : "";
+        exportedText = kept.clean ? kept.text : "";
+        try { ed.setSelectionRange(kept.text.length, kept.text.length); } catch (_) {}
+        render(); syncSave(); syncUnexported(); // the rhyme panel starts later and reads the restored text then
+        notify(kept.clean ? "Brought back your text from last time. The skull erases it." : "Brought back your text from last time. It has not been exported yet. The skull erases it.");
+      }
     }
   }
 
@@ -1100,6 +1168,7 @@
     applyDictionary();
     if (useDictionary.checked && !loaded && !busy) loadDictionary(); else showDictionaryState();
     if (host && filesOpen) setFilesOpen(false, false);
+    if (!host) { draftToggle.checked = true; saveDraft(); }
     render();
     say('Settings reset to defaults.');
   });

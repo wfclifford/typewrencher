@@ -71,7 +71,7 @@ function boot(saved = {}, native = true, opts = {}) {
     document, console, AppPreferences, SyllableCounter, AppEditor, AppHost, AppVersion: globalThis.AppVersion, CMU_LICENSE: globalThis.CMU_LICENSE,
     CMUDictionary: {load(progress) { loads++; return opts.dictLoad ? opts.dictLoad(progress) : new Promise(() => {}); }},
     matchMedia: query => query.includes('900px') ? mq : {matches: false, addEventListener() {}},
-    localStorage: {getItem: k => saved[k] ?? null, setItem: (k, v) => { if (!opts.readOnlyStorage) saved[k] = v; }, get length() { return Object.keys(saved).length; }, key: i => Object.keys(saved)[i] ?? null},
+    localStorage: {getItem: k => saved[k] ?? null, removeItem: k => { delete saved[k]; }, setItem: (k, v) => { if (!opts.readOnlyStorage) saved[k] = v; }, get length() { return Object.keys(saved).length; }, key: i => Object.keys(saved)[i] ?? null},
     setTimeout: (f, ms) => { timers.push({f, ms, done: false}); return timers.length; }, clearTimeout(id) { if (timers[id - 1]) timers[id - 1].done = true; },
     Blob: class {constructor(parts) { download = parts.join(''); }},
     URL: {createObjectURL: () => 'blob:test', revokeObjectURL() {}},
@@ -81,7 +81,7 @@ function boot(saved = {}, native = true, opts = {}) {
   vm.runInContext(read('js/dialogs.js'), context);
   vm.runInContext(read('js/app.js'), context);
   const flush = ms => { for (let i = 0; i < timers.length; i++) { const t = timers[i]; if (!t.done && (ms === undefined || t.ms === ms)) { t.done = true; t.f(); } } };
-  return {nodes, document, mediaListeners, mq, flush, timers, get active() {return active;}, get download() {return download;}, get loads() {return loads;}};
+  return {nodes, saved, document, mediaListeners, mq, flush, timers, get active() {return active;}, get download() {return download;}, get loads() {return loads;}};
 }
 
 test('requested first-run defaults', () => {
@@ -1031,7 +1031,7 @@ test('About text is as written', () => {
   assert.deepEqual(paras.map(plain), [
     'Typewrencher wrenches words.',
     'Type, paste, or upload a text file. Each line shows its syllable count in the margin. ~ means a word was estimated; \u00b1 means it has more than one common pronunciation.',
-    'There is no Save, only Export! Tap the skull or refresh your browser to erase the text and filename.',
+    'There is no Save, only Export! A dot on the .txt button means your text has not been exported yet. Typewrencher also keeps a draft on this device, so an accidental refresh or closed tab loses nothing (turn this off in Settings). Tap the skull to erase the text, filename and draft.',
     'Counts and rhymes come from CMUdict, a pronunciation dictionary, plus additions for words whose syllable count varies. Words in neither list are estimated. Dictionary Options below contain the dictionary controls for syllables and rhymes and the full CMUdict license.',
     'ABSOLUTELY NO WARRANTY. USE AT YOUR OWN RISK. MAKE A BETTER VERSION YOURSELF.',
     'Typewrencher™', 'Typewrencher™', 'TYPEWRENCHER™'
@@ -1869,7 +1869,7 @@ test('browser: the skull still erases, with its confirmation, and the .txt butto
   const b = boot(), n = b.nodes; n.ed.value = 'a poem'; n.ed.emit('input'); n.fname.value = 'Poem';
   assert.equal(n.clearBtn.getAttribute('aria-label'), 'Erase text and filename');
   assert.match(read('index.html'), /<span id="saveLabel">\.txt<\/span>/); assert.equal(n.saveLabel.textContent, '', 'the page leaves the written .txt label alone');
-  assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt');
+  assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt, not exported yet');
   n.clearBtn.click(); assert.equal(n.clearBtn.classList.contains('armed'), true, 'first press asks'); assert.equal(n.ed.value, 'a poem');
   n.clearBtn.click(); assert.equal(n.ed.value, ''); assert.equal(n.fname.value, '');
 });
@@ -2451,4 +2451,83 @@ test('Choose folder button: last thing in the drawer, hidden unless setFiles say
 test('Choose folder button: a browser has no host, no drawer, and the button never shows', () => {
   const b = boot(), n = b.nodes;
   assert.ok(Object.hasOwn(n.filesChoose.attrs, 'hidden') && n.filesChoose.hidden !== false); assert.ok(Object.hasOwn(n.filesPanel.attrs, 'hidden') && n.filesPanel.hidden !== false);
+});
+
+// ---- lost-text protection (browser only): kept draft, quiet dot, leave-site prompt
+function bootWeb(saved = {}, opts = {}) {
+  const listeners = {}, removed = [];
+  const win = {addEventListener(t, f) { (listeners[t] ??= []).push(f); }, removeEventListener(t, f) { removed.push(t); listeners[t] = (listeners[t] || []).filter(g => g !== f); }};
+  const b = boot(saved, true, {...opts, globals: {...(opts.globals || {}), window: win}});
+  return Object.assign(b, {saved, listeners, removed});
+}
+const type = (b, text) => { b.nodes.ed.value = text; b.nodes.ed.emit('input'); };
+test('draft: typing keeps a draft about 400 ms later, and the next visit puts it back with a notice', () => {
+  const b = bootWeb(), n = b.nodes;
+  type(b, 'cat'); n.fname.value = 'Pet'; n.fname.emit('input');
+  assert.equal(b.saved['syl-draft'], undefined, 'nothing is written while typing');
+  b.flush(400);
+  assert.deepEqual(JSON.parse(b.saved['syl-draft']), {text: 'cat', name: 'Pet', clean: false});
+  const again = bootWeb(b.saved), m = again.nodes;
+  assert.equal(m.ed.value, 'cat'); assert.equal(m.fname.value, 'Pet');
+  assert.equal(m.hostNote.hidden, false); assert.match(m.hostNote.textContent, /Brought back your text.*not been exported/);
+  assert.equal(m.save.classList.contains('unsaved'), true);
+});
+test('draft: leaving the page writes the draft at once; erasing, or turning the setting off, removes it', () => {
+  const b = bootWeb(), n = b.nodes;
+  type(b, 'dog'); for (const f of b.listeners.pagehide) f();
+  assert.equal(JSON.parse(b.saved['syl-draft']).text, 'dog');
+  n.clearBtn.click(); n.clearBtn.click();
+  assert.equal(b.saved['syl-draft'], undefined, 'the skull erases the draft too');
+  type(b, 'bird'); b.flush(400); assert.ok(b.saved['syl-draft']);
+  n.draftToggle.checked = false; n.draftToggle.emit('change');
+  assert.equal(b.saved['syl-draft'], undefined); assert.equal(b.saved['syl-keepdraft'], 'off');
+  type(b, 'fish'); b.flush(400); assert.equal(b.saved['syl-draft'], undefined, 'nothing is kept while it is off');
+  assert.equal(bootWeb({'syl-keepdraft': 'off', 'syl-draft': JSON.stringify({text: 'x', name: '', clean: false})}).nodes.ed.value, '', 'an off setting restores nothing');
+});
+test('draft: the setting is shown in a browser, on by default, and reset turns it back on', () => {
+  const b = bootWeb({'syl-keepdraft': 'off'}), n = b.nodes;
+  assert.equal(n.draftOpt.hidden, false); assert.equal(n.draftToggle.checked, false);
+  n.resetPrefs.click(); assert.equal(n.draftToggle.checked, true); assert.equal(b.saved['syl-keepdraft'], 'on');
+  assert.equal(bootWeb().nodes.draftToggle.checked, true);
+});
+test('draft: an exported text restores as already exported; a storage failure is harmless', () => {
+  const b = bootWeb(), n = b.nodes;
+  type(b, 'rose'); n.fname.value = 'Rose'; n.save.click();
+  assert.equal(JSON.parse(b.saved['syl-draft']).clean, true);
+  const again = bootWeb(b.saved);
+  assert.equal(again.nodes.ed.value, 'rose'); assert.equal(again.nodes.save.classList.contains('unsaved'), false);
+  assert.match(again.nodes.hostNote.textContent, /^Brought back your text from last time\. The skull/);
+  const ro = bootWeb({}, {readOnlyStorage: true}); type(ro, 'x'); ro.flush(400); // no throw
+  const bad = bootWeb({'syl-draft': '{not json'}); assert.equal(bad.nodes.ed.value, '');
+});
+test('cue: a dot class and accessible name show while text is not exported, and clear after an export or an open', async () => {
+  const b = bootWeb(), n = b.nodes;
+  assert.equal(n.save.classList.contains('unsaved'), false);
+  type(b, 'cat'); assert.equal(n.save.classList.contains('unsaved'), true);
+  assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt, not exported yet');
+  n.save.click(); assert.equal(n.save.classList.contains('unsaved'), false);
+  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt');
+  type(b, 'cats'); assert.equal(n.save.classList.contains('unsaved'), true, 'a later edit shows it again');
+  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt, not exported yet', 'the label reset keeps the cue');
+  n.openFile.files = [{name: 'a.txt', size: 3, type: 'text/plain', arrayBuffer: () => Promise.resolve(new TextEncoder().encode('abc').buffer)}];
+  n.openFile.emit('change'); await new Promise(r => setImmediate(r));
+  assert.equal(n.ed.value, 'abc'); assert.equal(n.save.classList.contains('unsaved'), false, 'an opened file is already on disk');
+});
+test('leave prompt: attached only while text is not exported, and cancels the unload', () => {
+  const b = bootWeb(), n = b.nodes, bu = () => (b.listeners.beforeunload || []).length;
+  assert.equal(bu(), 0); type(b, 'cat'); assert.equal(bu(), 1); type(b, 'cats'); assert.equal(bu(), 1, 'not attached twice');
+  const ev = {prevented: false, preventDefault() { this.prevented = true; }};
+  b.listeners.beforeunload[0](ev); assert.equal(ev.prevented, true); assert.equal(ev.returnValue, '');
+  n.save.click(); assert.equal(bu(), 0, 'after an export there is nothing to protect');
+  type(b, 'cats!'); assert.equal(bu(), 1); n.clearBtn.click(); n.clearBtn.click(); assert.equal(bu(), 0, 'erased text needs no prompt');
+});
+test('native apps: no draft, no cue, no leave prompt, no setting', () => {
+  const b = bootHost(), n = b.nodes;
+  n.ed.value = 'cat'; n.ed.emit('input'); b.flush(400); b.flush(300); for (const f of b.listeners.pagehide) f();
+  assert.equal(Object.keys(b.saved || {}).includes('syl-draft'), false);
+  assert.equal(n.save.classList.contains('unsaved'), false); assert.equal(n.save.getAttribute('aria-label'), 'Export a copy as .txt');
+  assert.equal(b.listeners.beforeunload, undefined);
+  assert.equal(n.draftOpt.hidden, undefined); assert.ok(Object.hasOwn(n.draftOpt.attrs, 'hidden'), 'the setting stays hidden');
+  const kept = {'syl-draft': JSON.stringify({text: 'old', name: '', clean: false})};
+  assert.equal(bootHost(kept).nodes.ed.value, '', 'a draft left in browser storage is never restored in the app');
 });
