@@ -174,13 +174,6 @@
           <div class="opt-label">Editor</div>
           <label class="switch"><input id="wrapToggle" type="checkbox" role="switch" checked><span class="switch-ui" aria-hidden="true"></span><span>Wrap long lines</span></label>
         </div>
-        <div class="opt" id="draftOpt" hidden>
-          <div class="opt-label">Draft</div>
-          <div class="opt-stack">
-            <label class="switch"><input id="draftToggle" type="checkbox" role="switch" checked aria-describedby="draftHint"><span class="switch-ui" aria-hidden="true"></span><span>Keep a draft on this device</span></label>
-            <p class="opt-hint" id="draftHint">Saves your text in this browser as you type and brings it back next time, so closing the tab by accident loses nothing. It stays on this device. The skull erases it, or turn this off to remove the saved copy.</p>
-          </div>
-        </div>
       </div>
     </details>
 
@@ -192,6 +185,12 @@
             <label class="switch"><input id="exportCounts" type="checkbox" role="switch"><span class="switch-ui" aria-hidden="true"></span><span>Add syllable count to each line</span></label>
             <label class="switch"><input id="exportTotals" type="checkbox" role="switch"><span class="switch-ui" aria-hidden="true"></span><span>Add totals summary at top</span></label>
             <p class="opt-hint" id="exportHint">Adds each line&rsquo;s syllable count and/or a lines, words and syllables summary to the .txt file.</p>
+          </div>
+        </div>
+        <div class="opt opt-solo" id="draftOpt" hidden>
+          <div class="opt-stack">
+            <label class="switch"><input id="draftToggle" type="checkbox" role="switch" checked aria-describedby="draftHint"><span class="switch-ui" aria-hidden="true"></span><span>Keep a draft on this device</span></label>
+            <p class="opt-hint" id="draftHint">Saves your text in this browser as you type and brings it back next time, so closing the tab by accident loses nothing. It stays on this device. The skull erases it, or turn this off to remove the saved copy.</p>
           </div>
         </div>
       </div>
@@ -294,7 +293,7 @@
 </dialog>
 
 <script defer src="js/license.js?v=874a19f480"></script>
-<script defer src="js/version.js?v=944efb9e4b"></script>
+<script defer src="js/version.js?v=2ca492c738"></script>
 <script defer src="js/preferences.js?v=74e1fc39f1"></script>
 <script defer src="js/counter.js?v=676091b79e"></script>
 <script defer src="js/rhymes.js?v=923679a75b"></script>
