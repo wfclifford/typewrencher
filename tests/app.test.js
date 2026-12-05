@@ -1457,7 +1457,7 @@ test('Done: the download button shows Done, the status line says "Done <file>.tx
   n.save.click(); b.flush(60);
   assert.equal(n.saveLabel.textContent, 'Done'); assert.equal(n.status.textContent, 'Done My Poem.txt');
   assert.equal(n.save.getAttribute('aria-label'), 'Done My Poem.txt');
-  b.flush(2500); assert.equal(n.saveLabel.textContent, '.txt'); assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt');
+  b.flush(2500); assert.equal(n.saveLabel.textContent, '.txt'); assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt');
   n.fname.value = ''; n.save.click(); b.flush(60); assert.equal(n.status.textContent, 'Done title.txt', 'the default name is reported too');
 });
 test('Done: the iPhone and iPad share sheet says Done too, and dismissing the sheet says nothing', async () => {
@@ -1869,7 +1869,7 @@ test('browser: the skull still erases, with its confirmation, and the .txt butto
   const b = boot(), n = b.nodes; n.ed.value = 'a poem'; n.ed.emit('input'); n.fname.value = 'Poem';
   assert.equal(n.clearBtn.getAttribute('aria-label'), 'Erase text and filename');
   assert.match(read('index.html'), /<span id="saveLabel">\.txt<\/span>/); assert.equal(n.saveLabel.textContent, '', 'the page leaves the written .txt label alone');
-  assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt, not exported yet');
+  assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt, not exported yet');
   n.clearBtn.click(); assert.equal(n.clearBtn.classList.contains('armed'), true, 'first press asks'); assert.equal(n.ed.value, 'a poem');
   n.clearBtn.click(); assert.equal(n.ed.value, ''); assert.equal(n.fname.value, '');
 });
@@ -1920,9 +1920,9 @@ test('host: a sticky notice stays past 12 s until replaced or cleared; a plain o
   assert.equal(n.hostNote.textContent, 'A plain message', 'a new message replaces a sticky one');
   b.flush(12000); assert.equal(n.hostNote.hidden, true, 'and times out like any plain message');
 });
-test('name field label: Save as in a browser, Name in the Mac app; the placeholder stays', () => {
-  assert.match(read('index.html'), /<span id="fnameText" class="fname-text">Save as<\/span>/);
-  assert.equal(boot().nodes.fnameText.textContent, '', 'a browser leaves the written Save as alone');
+test('name field label: Export as in a browser, Name in the Mac app; the placeholder stays', () => {
+  assert.match(read('index.html'), /<span id="fnameText" class="fname-text">Export as<\/span>/);
+  assert.equal(boot().nodes.fnameText.textContent, '', 'a browser leaves the written Export as alone');
   const h = bootHost().nodes; assert.equal(h.fnameText.textContent, 'Name'); assert.equal(h.fname.getAttribute('placeholder'), 'filename');
 });
 test('host: the Open button asks the native side for its Open panel instead of the file picker', () => {
@@ -2504,11 +2504,11 @@ test('cue: a dot class and accessible name show while text is not exported, and 
   const b = bootWeb(), n = b.nodes;
   assert.equal(n.save.classList.contains('unsaved'), false);
   type(b, 'cat'); assert.equal(n.save.classList.contains('unsaved'), true);
-  assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt, not exported yet');
+  assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt, not exported yet');
   n.save.click(); assert.equal(n.save.classList.contains('unsaved'), false);
-  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt');
+  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt');
   type(b, 'cats'); assert.equal(n.save.classList.contains('unsaved'), true, 'a later edit shows it again');
-  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Save as .txt, not exported yet', 'the label reset keeps the cue');
+  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt, not exported yet', 'the label reset keeps the cue');
   n.openFile.files = [{name: 'a.txt', size: 3, type: 'text/plain', arrayBuffer: () => Promise.resolve(new TextEncoder().encode('abc').buffer)}];
   n.openFile.emit('change'); await new Promise(r => setImmediate(r));
   assert.equal(n.ed.value, 'abc'); assert.equal(n.save.classList.contains('unsaved'), false, 'an opened file is already on disk');

@@ -111,7 +111,7 @@
   var host = typeof AppHost !== "undefined" ? AppHost.create(window, { setTimeout: setTimeout, clearTimeout: clearTimeout }) : null;
   var downloads = host ? host.downloads : null, resetTimer = null;
   // In the Mac app the document saves itself, so this button only exports a copy and is labeled that way.
-  var saveIdleLabel = host ? "Export" : ".txt", saveIdleName = host ? "Export a copy as .txt" : "Save as .txt";
+  var saveIdleLabel = host ? "Export" : ".txt", saveIdleName = host ? "Export a copy as .txt" : "Export as .txt";
   if (host) { saveLabel.textContent = saveIdleLabel; saveBtn.setAttribute("aria-label", saveIdleName); }
 
   // The button shows the short label; the status line and the button's accessible name carry the detail, such as "Done title.txt".
