@@ -1031,14 +1031,16 @@ test('About text is as written', () => {
   assert.deepEqual(paras.map(plain), [
     'Typewrencher wrenches words.',
     'Type, paste, or upload a text file. Each line shows its syllable count in the margin. ~ means a word was estimated; \u00b1 means it has more than one common pronunciation.',
+    'Anything in [square brackets] is ignored by the syllable counts, so you can label sections ([Verse 1], [Chorus]) or add notes without changing the totals.',
     'There is no Save, only Export! A dot on the .txt button means your text has not been exported yet. Typewrencher also keeps a draft on this device, so an accidental refresh or closed tab loses nothing (turn this off in Settings). Tap the skull to erase the text, filename and draft. Your text stays on this device unless you export it.',
     'Counts and rhymes come from CMUdict, a pronunciation dictionary, plus additions for words whose syllable count varies. Words in neither list are estimated. Dictionary Options below contain the dictionary controls for syllables and rhymes and the full CMUdict license.',
     'ABSOLUTELY NO WARRANTY. USE AT YOUR OWN RISK. MAKE A BETTER VERSION YOURSELF.',
     'Typewrencher™', 'Typewrencher™', 'TYPEWRENCHER™'
   ]);
   assert.doesNotMatch(about, /<p><strong>Typewrencher™<\/strong><\/p>[\s\S]*<p><strong>Typewrencher™<\/strong><\/p>[\s\S]*<p><strong>WORD/, 'the first trailing line is plain, the next two are bold');
-  assert.match(paras[4], /^<strong>ABSOLUTELY NO WARRANTY[^<]*<\/strong>$/, 'the warranty line is bold');
+  assert.match(paras[5], /^<strong>ABSOLUTELY NO WARRANTY[^<]*<\/strong>$/, 'the warranty line is bold');
   assert.equal((paras[1].match(/class="flag"/g) || []).length, 2, 'the same ~ and \u00b1 icons as the margin');
+  assert.match(about, /<strong>There is no Save, only Export!<\/strong>/, 'the export sentence is emphasized');
 });
 
 // ---- Share sheet save and Open .txt
