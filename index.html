@@ -162,21 +162,23 @@
             <button type="button" id="sizeUp" aria-label="Larger text"><span class="aa aa-l" aria-hidden="true">A</span><span aria-hidden="true">+</span></button>
           </div>
         </div>
-        <div class="opt">
-          <div class="opt-label">Editor</div>
-          <label class="switch"><input id="wrapToggle" type="checkbox" role="switch" checked><span class="switch-ui" aria-hidden="true"></span><span>Wrap long lines</span></label>
-        </div>
-        <div class="opt" id="draftOpt" hidden>
-          <div class="opt-label">Draft</div>
-          <label class="switch"><input id="draftToggle" type="checkbox" role="switch" checked aria-describedby="draftHint"><span class="switch-ui" aria-hidden="true"></span><span>Keep a draft on this device</span></label>
-          <p class="opt-hint" id="draftHint">Saves your text in this browser as you type and brings it back next time, so closing the tab by accident loses nothing. It stays on this device. The skull erases it, or turn this off to remove the saved copy.</p>
-        </div>
         <div class="opt" id="widthOpt">
           <div class="opt-label" id="lblWidth">Page width</div>
           <div class="seg" role="group" aria-labelledby="lblWidth">
             <button type="button" data-width-choice="narrow" aria-pressed="false">Narrow</button>
             <button type="button" data-width-choice="standard" aria-pressed="true">Standard</button>
             <button type="button" data-width-choice="wide" aria-pressed="false">Wide</button>
+          </div>
+        </div>
+        <div class="opt">
+          <div class="opt-label">Editor</div>
+          <label class="switch"><input id="wrapToggle" type="checkbox" role="switch" checked><span class="switch-ui" aria-hidden="true"></span><span>Wrap long lines</span></label>
+        </div>
+        <div class="opt" id="draftOpt" hidden>
+          <div class="opt-label">Draft</div>
+          <div class="opt-stack">
+            <label class="switch"><input id="draftToggle" type="checkbox" role="switch" checked aria-describedby="draftHint"><span class="switch-ui" aria-hidden="true"></span><span>Keep a draft on this device</span></label>
+            <p class="opt-hint" id="draftHint">Saves your text in this browser as you type and brings it back next time, so closing the tab by accident loses nothing. It stays on this device. The skull erases it, or turn this off to remove the saved copy.</p>
           </div>
         </div>
       </div>
@@ -292,7 +294,7 @@
 </dialog>
 
 <script defer src="js/license.js?v=874a19f480"></script>
-<script defer src="js/version.js?v=831edde69c"></script>
+<script defer src="js/version.js?v=6a15fb0fdd"></script>
 <script defer src="js/preferences.js?v=74e1fc39f1"></script>
 <script defer src="js/counter.js?v=676091b79e"></script>
 <script defer src="js/rhymes.js?v=923679a75b"></script>
