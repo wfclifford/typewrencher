@@ -2534,5 +2534,5 @@ test('native apps: no draft, no cue, no leave prompt, no setting', () => {
 test('Draft setting: switch and hint share one stacked cell so the hint is not squeezed into the label column', () => {
   const html = read('index.html'), at = html.indexOf('id="draftOpt"'), block = html.slice(at, html.indexOf('</details>', at));
   assert.match(block, /<div class="opt-stack">\s*<label class="switch"><input id="draftToggle"[\s\S]*<p class="opt-hint" id="draftHint">[\s\S]*<\/p>\s*<\/div>/);
-  assert.ok(html.indexOf('id="wrapToggle"') < at, 'Draft follows Editor');
+  assert.ok(html.indexOf('id="exportTotals"') < at && at < html.indexOf('id="advancedAcc"') && at > html.indexOf('id="exportAcc"'), 'Draft sits in Export Options');
 });
