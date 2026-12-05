@@ -1031,7 +1031,7 @@ test('About text is as written', () => {
   assert.deepEqual(paras.map(plain), [
     'Typewrencher wrenches words.',
     'Type, paste, or upload a text file. Each line shows its syllable count in the margin. ~ means a word was estimated; \u00b1 means it has more than one common pronunciation.',
-    'There is no Save, only Export! A dot on the .txt button means your text has not been exported yet. Typewrencher also keeps a draft on this device, so an accidental refresh or closed tab loses nothing (turn this off in Settings). Tap the skull to erase the text, filename and draft.',
+    'There is no Save, only Export! A dot on the .txt button means your text has not been exported yet. Typewrencher also keeps a draft on this device, so an accidental refresh or closed tab loses nothing (turn this off in Settings). Tap the skull to erase the text, filename and draft. Your text stays on this device unless you export it.',
     'Counts and rhymes come from CMUdict, a pronunciation dictionary, plus additions for words whose syllable count varies. Words in neither list are estimated. Dictionary Options below contain the dictionary controls for syllables and rhymes and the full CMUdict license.',
     'ABSOLUTELY NO WARRANTY. USE AT YOUR OWN RISK. MAKE A BETTER VERSION YOURSELF.',
     'Typewrencher™', 'Typewrencher™', 'TYPEWRENCHER™'
