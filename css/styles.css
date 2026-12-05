@@ -216,6 +216,8 @@ html[data-files="sheet"] .files-list .file { min-height: var(--hit); }
 #save svg { width: 1.05rem; height: 1.05rem; display: block; }
 #save:hover:not([aria-disabled="true"]) { border-color: var(--count); }
 #save:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Browser only: a small dot after the label while the text has not been exported. It follows the button's colour, so it works in every tone. */
+#save.unsaved:not(.flashing)::after { content: ""; flex: none; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; }
 #save[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .open { display: inline-flex; align-items: center; justify-content: center; }
 .open svg { width: 1.05rem; height: 1.05rem; display: block; }
