@@ -2268,9 +2268,9 @@ test('Lock Rhymes height CSS: tall desktop size, tall keyboard layout only, neve
   assert.match(css, /html\.kb\.kb-tall\[data-rhymes-lock="on"\] \.rhyme-panel:not\(\[hidden\]\) \{[^}]*height: 4\.7rem/);
   assert.doesNotMatch(css, /html\.kb\[data-rhymes-lock="on"\] /);
 });
-test('Page width: control sits under Wrap long lines; Standard default; saved, applied and reset; hidden on narrow windows', () => {
+test('Page width: control sits above Wrap long lines; Standard default; saved, applied and reset; hidden on narrow windows', () => {
   const html = read('index.html'), pos = s => html.indexOf(s);
-  assert.ok(pos('id="wrapToggle"') < pos('id="widthOpt"') && pos('id="widthOpt"') < pos('id="exportAcc"'), 'under Wrap long lines, inside Display Options');
+  assert.ok(pos('id="sizeUp"') < pos('id="widthOpt"') && pos('id="widthOpt"') < pos('id="wrapToggle"') && pos('id="wrapToggle"') < pos('id="exportAcc"'), 'above Wrap long lines, inside Display Options');
   for (const w of ['narrow', 'standard', 'wide']) assert.match(html, new RegExp(`data-width-choice="${w}"`));
   const css = read('css/styles.css');
   assert.match(css, /max-width: var\(--page-w, 62rem\)/);
@@ -2530,4 +2530,9 @@ test('native apps: no draft, no cue, no leave prompt, no setting', () => {
   assert.equal(n.draftOpt.hidden, undefined); assert.ok(Object.hasOwn(n.draftOpt.attrs, 'hidden'), 'the setting stays hidden');
   const kept = {'syl-draft': JSON.stringify({text: 'old', name: '', clean: false})};
   assert.equal(bootHost(kept).nodes.ed.value, '', 'a draft left in browser storage is never restored in the app');
+});
+test('Draft setting: switch and hint share one stacked cell so the hint is not squeezed into the label column', () => {
+  const html = read('index.html'), at = html.indexOf('id="draftOpt"'), block = html.slice(at, html.indexOf('</details>', at));
+  assert.match(block, /<div class="opt-stack">\s*<label class="switch"><input id="draftToggle"[\s\S]*<p class="opt-hint" id="draftHint">[\s\S]*<\/p>\s*<\/div>/);
+  assert.ok(html.indexOf('id="wrapToggle"') < at, 'Draft follows Editor');
 });
