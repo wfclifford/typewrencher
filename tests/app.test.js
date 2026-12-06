@@ -1915,18 +1915,31 @@ test('host: notify shows the message on the notice line and announces it; a brow
   const b = bootHost(), n = b.nodes;
   assert.equal(n.hostNote.hidden !== false, true, 'hidden until there is a message');
   b.host().notify('A file named My poem already exists.');
-  assert.equal(n.hostNote.hidden, false); assert.equal(n.hostNote.textContent, 'A file named My poem already exists.');
+  assert.equal(n.hostNote.hidden, false); assert.equal(n.hostNoteText.textContent, 'A file named My poem already exists.');
   b.flush(60); assert.equal(n.status.textContent, 'A file named My poem already exists.', 'screen readers hear it');
   b.flush(12000); assert.equal(n.hostNote.hidden, true);
   const w = boot(); assert.equal(w.nodes.hostNote.hidden !== false, true); assert.ok(Object.hasOwn(w.nodes.hostNote.attrs, 'hidden'));
 });
+test('notice banner: at the top before the header, info icon on the left, dismiss button, hidden in Performance view; dismissing clears it and its timer', () => {
+  const html = read('index.html'), css = read('css/styles.css');
+  assert.ok(html.indexOf('id="hostNote"') < html.indexOf('<header>') && html.indexOf('id="hostNote"') < html.indexOf('<footer>'), 'above the header, not in the footer');
+  assert.match(html, /id="hostNote"[^>]*hidden>\s*<svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg>\s*<p id="hostNoteText"><\/p>\s*<button id="hostNoteClose"[^>]*aria-label="Dismiss message"/s, 'icon, text, then the dismiss button');
+  assert.match(css, /html\[data-perf="on"\] #hostNote/, 'Performance view hides it');
+  const b = bootHost(), n = b.nodes; b.host().notify('A file named My poem already exists.');
+  assert.equal(n.hostNote.hidden, false);
+  n.hostNoteClose.click(); assert.equal(n.hostNote.hidden, true); assert.equal(n.hostNoteText.textContent, '');
+  b.host().notify('Again'); n.hostNoteClose.click(); b.host().notify('Third');
+  assert.equal(n.hostNote.hidden, false, 'the next message shows after a dismissal'); assert.equal(n.hostNoteText.textContent, 'Third');
+  b.flush(12000); assert.equal(n.hostNote.hidden, true, 'and times out on its own');
+  b.host().notify('Sticky', {sticky: true}); n.hostNoteClose.click(); assert.equal(n.hostNote.hidden, true, 'sticky notices can be dismissed too');
+});
 test('host: a sticky notice stays past 12 s until replaced or cleared; a plain one still times out', () => {
   const b = bootHost(), n = b.nodes;
   b.host().notify('Typewrencher couldn’t save Poem: no permission.', {sticky: true});
-  b.flush(12000); b.flush(); assert.equal(n.hostNote.hidden, false, 'still showing after every timer'); assert.match(n.hostNote.textContent, /couldn.t save Poem/);
-  b.host().notify(''); assert.equal(n.hostNote.hidden, true); assert.equal(n.hostNote.textContent, '', 'an empty message clears it');
+  b.flush(12000); b.flush(); assert.equal(n.hostNote.hidden, false, 'still showing after every timer'); assert.match(n.hostNoteText.textContent, /couldn.t save Poem/);
+  b.host().notify(''); assert.equal(n.hostNote.hidden, true); assert.equal(n.hostNoteText.textContent, '', 'an empty message clears it');
   b.host().notify('Sticky again', {sticky: true}); b.host().notify('A plain message');
-  assert.equal(n.hostNote.textContent, 'A plain message', 'a new message replaces a sticky one');
+  assert.equal(n.hostNoteText.textContent, 'A plain message', 'a new message replaces a sticky one');
   b.flush(12000); assert.equal(n.hostNote.hidden, true, 'and times out like any plain message');
 });
 test('name field label: Export as in a browser, Name in the Mac app; the placeholder stays', () => {
@@ -2485,7 +2498,7 @@ test('draft: typing keeps a draft about 400 ms later, and the next visit puts it
   assert.deepEqual(JSON.parse(b.saved['syl-draft']), {text: 'cat', name: 'Pet', clean: false});
   const again = bootWeb(b.saved), m = again.nodes;
   assert.equal(m.ed.value, 'cat'); assert.equal(m.fname.value, 'Pet');
-  assert.equal(m.hostNote.hidden, false); assert.match(m.hostNote.textContent, /Brought back your text.*not been exported/);
+  assert.equal(m.hostNote.hidden, false); assert.match(m.hostNoteText.textContent, /Brought back your text.*not been exported/);
   assert.equal(m.save.classList.contains('unsaved'), true);
 });
 test('draft: leaving the page writes the draft at once; erasing, or turning the setting off, removes it', () => {
@@ -2512,7 +2525,7 @@ test('draft: an exported text restores as already exported; a storage failure is
   assert.equal(JSON.parse(b.saved['syl-draft']).clean, true);
   const again = bootWeb(b.saved);
   assert.equal(again.nodes.ed.value, 'rose'); assert.equal(again.nodes.save.classList.contains('unsaved'), false);
-  assert.match(again.nodes.hostNote.textContent, /^Brought back your text from last time\. The skull/);
+  assert.match(again.nodes.hostNoteText.textContent, /^Brought back your text from last time\. The skull/);
   const ro = bootWeb({}, {readOnlyStorage: true}); type(ro, 'x'); ro.flush(400); // no throw
   const bad = bootWeb({'syl-draft': '{not json'}); assert.equal(bad.nodes.ed.value, '');
 });
@@ -2580,7 +2593,7 @@ test('Performance view: display options carry over untouched, and the CSS hides 
   assert.deepEqual(['data-tone', 'data-font', 'data-theme'].map(k => root.getAttribute(k)), before); assert.equal(root.style['--scale'], scale);
   assert.equal(Object.keys(b.saved).some(k => /perf/i.test(k)), false, 'the view is never remembered: a reload opens the editor');
   const css = read('css/styles.css');
-  assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\), html\[data-perf="on"\] #stripBar, html\[data-perf="on"\] #rhymeDock,\s*html\[data-perf="on"\] footer, html\[data-perf="on"\] \.files-panel \{ display: none; \}/);
+  assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\), html\[data-perf="on"\] #stripBar, html\[data-perf="on"\] #rhymeDock,\s*html\[data-perf="on"\] footer, html\[data-perf="on"\] \.files-panel, html\[data-perf="on"\] #hostNote \{ display: none; \}/);
   assert.match(css, /html\[data-perf="on"\] #counts, html\[data-perf="on"\] #hl \{ visibility: hidden; \}/, 'hidden, not removed: lines wrap as in the editor');
   assert.doesNotMatch(css, /html\[data-perf="on"\] #gutter \{[^}]*display: none/);
 });

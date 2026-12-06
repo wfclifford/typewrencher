@@ -30,8 +30,8 @@ stays the editor. Every document is a real `.txt` file from the moment it exists
 - **Saving.** Edits are written a moment after you stop typing, with no Edited state. File > Save writes at once; File > Save As writes to a new file and switches to it; File > Export (and the page's Export button) writes a copy with the export options.
 - **New.** The "+" button (the skull in a browser) and File > New create `untitled.txt`, `untitled 2.txt`, … in the current file's folder, or in the documents folder (chosen once). An untitled file that is still empty when you leave it goes to the Trash.
 - **Renaming.** Editing the name field renames the file in its folder. A name that is taken is refused and the field goes back.
-- **Changes from outside.** A file changed by another app reloads, unless you have typed since the last save; then your text is kept and the notice line says so.
-- **No alerts.** Messages appear on a notice line under the counts (`TypewrencherHost.notify`); only the native file panels open.
+- **Changes from outside.** A file changed by another app reloads, unless you have typed since the last save; then your text is kept and the banner says so.
+- **No alerts.** Messages appear in a banner at the top of the page, with an info icon, that clears after 12 seconds or when dismissed (`TypewrencherHost.notify`); only the native file panels open.
 
 ## Sandbox notes
 

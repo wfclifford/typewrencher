@@ -28,7 +28,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/styles.css?v=24cf596704">
+<link rel="stylesheet" href="css/styles.css?v=e1c1ad0780">
 </head>
 <body>
 <main class="app">
@@ -36,6 +36,11 @@
   <div id="loadFail" class="load-fail" role="alert" hidden>
     <p id="loadFailMsg"></p>
     <button id="loadFailReload" type="button" class="tog">Reload</button>
+  </div>
+  <div id="hostNote" class="host-note" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>
+    <p id="hostNoteText"></p>
+    <button id="hostNoteClose" type="button" class="tog host-note-close" aria-label="Dismiss message"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div id="status" class="sr" role="status" aria-live="polite" aria-atomic="true"></div>
   <header>
@@ -111,7 +116,6 @@
       </button>
     </div>
     </div>
-    <p id="hostNote" class="host-note" hidden></p>
     </footer>
 </main>
 
@@ -314,16 +318,16 @@
 
 <script defer src="js/startup.js?v=aa75dd7e95"></script>
 <script defer src="js/license.js?v=874a19f480"></script>
-<script defer src="js/version.js?v=b5223289ad"></script>
+<script defer src="js/version.js?v=1f9a26c922"></script>
 <script defer src="js/preferences.js?v=bd67d687d1"></script>
 <script defer src="js/syllables.js?v=676091b79e"></script>
 <script defer src="js/rhymes.js?v=923679a75b"></script>
 <script defer src="js/mirror.js?v=302da1e7fd"></script>
 <script defer src="js/rhymes-ui.js?v=2453d3dfd2"></script>
 <script defer src="js/dictionary.js?v=96c3c5f5fe"></script>
-<script defer src="js/host.js?v=02cda4acc0"></script>
+<script defer src="js/host.js?v=aa37855211"></script>
 <script defer src="js/editor.js?v=4c55868d9a"></script>
 <script defer src="js/dialogs.js?v=6e6803ddbf"></script>
-<script defer src="js/app.js?v=bdcc3d632c"></script>
+<script defer src="js/app.js?v=631ddd5a0f"></script>
 </body>
 </html>

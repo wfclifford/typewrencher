@@ -96,8 +96,14 @@ footer { --ffs: 0.9rem; --tp: .25rem; display: flex; gap: 1.25rem; flex-wrap: wr
 @media (max-width: 360px) { footer { --ffs: .75rem; --tp: .25rem; } }
 footer strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .note { margin-left: auto; font-size: 0.8rem; }
-/* Mac app only: the native side's messages (TypewrencherHost.notify), on their own line under the counts. */
-.host-note { flex-basis: 100%; margin: 0; color: var(--count); font-weight: 600; }
+/* Notices (a restored draft in the browser, the native side's messages in the apps): a banner at the top of the page with an
+   info icon and a dismiss button. It also goes by itself after 12 seconds (js/app.js), unless the message is sticky. */
+.host-note { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem 0.35rem 0.8rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--count-bg); color: var(--count); font-weight: 600; }
+.host-note[hidden] { display: none; }
+.host-note > svg { flex: none; width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.host-note p { flex: 1; margin: 0; min-width: 0; }
+.host-note-close { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: var(--hit); min-height: var(--hit); padding: 0; color: inherit; }
+.host-note-close svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .actions { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-left: auto; }
 .clear { display: inline-flex; align-items: center; gap: 0.35rem; }
 .clear svg { width: 1.05rem; height: 1.05rem; display: block; }
@@ -1275,7 +1281,7 @@ html.kb.kb-tall[data-rhymes-lock="on"] .rhyme-panel:not([hidden]) { box-sizing: 
    Every display option still applies. The counts column keeps its width, so lines wrap exactly as they do in the editor. */
 .perf-exit { gap: 0.35rem; padding: 0 0.7rem; }
 html[data-perf="on"] header > :not(#perfExit), html[data-perf="on"] #stripBar, html[data-perf="on"] #rhymeDock,
-html[data-perf="on"] footer, html[data-perf="on"] .files-panel { display: none; }
+html[data-perf="on"] footer, html[data-perf="on"] .files-panel, html[data-perf="on"] #hostNote { display: none; }
 html[data-perf="on"] #counts, html[data-perf="on"] #hl { visibility: hidden; }
 html[data-perf="on"] #gutter { border-right-color: transparent; }
 html[data-perf="on"] #ed { caret-color: transparent; }
