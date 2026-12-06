@@ -796,7 +796,7 @@
   // Performance view (every platform): the text only, read-only and scrollable, with a corner button (or Escape) back to the
   // editor. Display options carry over because the page keeps its settings; the CSS hides the counts, rhymes, header, footer
   // and files drawer. The screen is kept awake while it is on, where the browser allows it. Nothing here needs the native side.
-  var perfBtn = document.getElementById("perfBtn"), perfExit = document.getElementById("perfExit"), perfOn = false, perfFiles = false, wakeLock = null;
+  var perfBtn = document.getElementById("perfBtn"), perfExit = document.getElementById("perfExit"), perfOn = false, perfFiles = false, perfHeld = null, wakeLock = null;
   if (host) clearBtn.after(perfBtn); // in the apps, Performance view sits right of the "+"
   function perfWake(on) {
     try {
@@ -824,11 +824,15 @@
     } else {
       if (perfFiles) { perfFiles = false; setFilesOpen(true, false); }
       if (how === "pointer") ed.focus(); else perfBtn.focus();
-      say("Editor view.");
+      // A change another app made to the file while the text was on show waited here (see setDocument); it is shown now.
+      var held = perfHeld; perfHeld = null;
+      if (held) window.TypewrencherHost.setDocument(held);
+      say(held ? "Editor view. The text was updated because the file was changed elsewhere." : "Editor view.");
     }
     perfWake(on);
   }
-  function exitPerf() { setPerf(false, "other"); }
+  // Leaving because the text was replaced (erase, Open, another file): whatever was held is out of date.
+  function exitPerf() { perfHeld = null; setPerf(false, "other"); }
   perfBtn.addEventListener("click", function () { setPerf(true); });
   perfExit.addEventListener("click", function (e) { setPerf(false, e && e.detail > 0 ? "pointer" : "keyboard"); });
   document.addEventListener("keydown", function (e) { if (perfOn && e.key === "Escape") { e.preventDefault(); setPerf(false, "keyboard"); } });
@@ -841,6 +845,10 @@
       getText: function () { return ed.value; },
       exportText: exportText,
       setDocument: function (doc) {
+        // keepView: another app changed the file. While the text is on show full screen it must not change under the person
+        // (or be left): hold the newest change and show it when they leave.
+        if (perfOn && doc && doc.keepView === true) { perfHeld = doc; return; }
+        perfHeld = null; // anything else the native side sets is newer than what was held
         var text = String((doc && doc.text) || "").replace(/\r\n?/g, "\n"); // same line endings as Open
         host.cancel(); // text the native side is replacing must not be sent back
         fname.value = String((doc && doc.name) || "").replace(/\.txt$/i, "");
