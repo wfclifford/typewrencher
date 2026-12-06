@@ -303,7 +303,7 @@
       ed.value = cleaned ? found.text : text;
       fname.value = (file.name || "").replace(/\.txt$/i, "");
       ed.scrollTop = 0;
-      render(); syncSave();
+      render(); syncSave(); dismissDraftNote(); // "The skull erases it" no longer applies
       if (!host) { exportedText = ed.value; draftChanged(); } // an opened file is already on disk
       if (rhymeCtl) rhymeCtl.refresh(); // the rhymed-word mark follows the new text
       say("Opened " + (file.name || "file") + (cleaned ? ". Syllable counts removed." : "."));
@@ -543,7 +543,7 @@
     syncSave();
     if (rhymeCtl) rhymeCtl.refresh();
     if (host) host.textChanged(ed.value); // the fallback clear sets the value without an input event
-    else { exportedText = ""; syncUnexported(); dropDraft(); } // erasing also erases the kept draft
+    else { exportedText = ""; syncUnexported(); dropDraft(); dismissDraftNote(); } // erasing also erases the kept draft, and the note about it
   }
   clearBtn.addEventListener("click", function () {
     // In the Mac app the button (a "+") starts a new document, like File > New; nothing is erased.
@@ -758,9 +758,12 @@
   // A message clears after 12 seconds or when the person dismisses it; a sticky one ({ sticky: true }, used while saving keeps
   // failing) stays until dismissed, replaced by the next message, or cleared by notify("").
   var hostNote = document.getElementById("hostNote"), hostNoteText = document.getElementById("hostNoteText"), hostNoteClose = document.getElementById("hostNoteClose"), noteTimer = null;
-  function hideNote() { clearTimeout(noteTimer); hostNote.hidden = true; hostNoteText.textContent = ""; }
+  var noteIsDraft = false; // the banner holds the "Brought back your text" message: erasing or importing text takes it down
+  function hideNote() { clearTimeout(noteTimer); noteIsDraft = false; hostNote.hidden = true; hostNoteText.textContent = ""; }
+  function dismissDraftNote() { if (noteIsDraft) hideNote(); }
   function notify(message, options) {
     var text = String(message || "");
+    noteIsDraft = false;
     clearTimeout(noteTimer);
     hostNoteText.textContent = text;
     hostNote.hidden = !text;
@@ -792,6 +795,7 @@
         try { ed.setSelectionRange(kept.text.length, kept.text.length); } catch (_) {}
         render(); syncSave(); syncUnexported(); // the rhyme panel starts later and reads the restored text then
         notify(kept.clean ? "Brought back your text from last time. The skull erases it." : "Brought back your text from last time. It has not been exported yet. The skull erases it.");
+        noteIsDraft = true;
       }
     }
   }

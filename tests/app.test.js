@@ -2513,6 +2513,19 @@ test('draft: leaving the page writes the draft at once; erasing, or turning the 
   type(b, 'fish'); b.flush(400); assert.equal(b.saved['syl-draft'], undefined, 'nothing is kept while it is off');
   assert.equal(bootWeb({'syl-keepdraft': 'off', 'syl-draft': JSON.stringify({text: 'x', name: '', clean: false})}).nodes.ed.value, '', 'an off setting restores nothing');
 });
+test('draft: the restored-draft banner goes when the skull erases or a file is imported, and not before', async () => {
+  const b = bootWeb(), n = b.nodes; type(b, 'cat'); b.flush(400);
+  const erase = bootWeb({...b.saved}), e = erase.nodes;
+  assert.equal(e.hostNote.hidden, false, 'shown on restore');
+  e.clearBtn.click(); assert.equal(e.hostNote.hidden, false, 'the first press only asks');
+  e.clearBtn.click(); assert.equal(e.ed.value, ''); assert.equal(e.hostNote.hidden, true, 'erasing takes it down'); assert.equal(e.hostNoteText.textContent, '');
+  const imp = bootWeb({...b.saved}, {globals: {confirm: () => true}}), i = imp.nodes;
+  assert.equal(i.hostNote.hidden, false);
+  i.ed.emit('drop', {dataTransfer: {files: [fileOf(Buffer.from('from a file'))]}, preventDefault() {}}); await tick(); await tick();
+  assert.equal(i.ed.value, 'from a file'); assert.equal(i.hostNote.hidden, true, 'importing takes it down too');
+  const keep = bootHost(), k = keep.nodes; keep.host().notify('Typewrencher couldn\u2019t save Poem.', {sticky: true}); k.ed.value = 'x'; k.ed.emit('input'); k.clearBtn.click();
+  assert.equal(k.hostNote.hidden, false, 'other notices are not dismissed by it');
+});
 test('draft: the setting is shown in a browser, on by default, and reset turns it back on', () => {
   const b = bootWeb({'syl-keepdraft': 'off'}), n = b.nodes;
   assert.equal(n.draftOpt.hidden, false); assert.equal(n.draftToggle.checked, false);
