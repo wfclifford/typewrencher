@@ -1434,7 +1434,7 @@ test('tools: every data file written also has a .gz twin that unpacks to the sam
 
 test('Typewrencher name: title, heading, About, welcome dialog and spinner; no leftover old name', () => {
   const html = read('index.html');
-  assert.match(html, /<title>Typewrencher™<\/title>/);
+  assert.match(html, /<title>Typewrencher™: A plain text editor for songwriters and poets\.<\/title>/);
   assert.match(html, /<h1 class="sr">Typewrencher™<\/h1>/);
   assert.match(html, /<summary>About Typewrencher™ <svg class="wh-icon"[^>]*aria-hidden="true"/);
   assert.doesNotMatch(html, /Syllable Counter/);
