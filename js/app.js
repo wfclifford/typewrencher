@@ -292,6 +292,7 @@
   }
   function openText(file) {
     if (!file) return;
+    exitPerf(); // new text replaces the old: leave Performance view
     if (file.size > MAX_OPEN) { say("That file is too large to open (5 MB limit)."); return; }
     if (!/\.txt$/i.test(file.name || "") && file.type && file.type !== "text/plain") { say("Only .txt files can be opened."); return; }
     if (ed.value && typeof confirm === "function" && !confirm("Replace the current text with " + (file.name || "this file") + "?")) return;
@@ -535,6 +536,7 @@
   }
   if (host) clearBtn.setAttribute("aria-label", clearName);
   function clearAll() {
+    exitPerf();
     hideStrip();
     AppEditor.clear(ed, fname, document);
     render();
@@ -791,6 +793,47 @@
     }
   }
 
+  // Performance view (every platform): the text only, read-only and scrollable, with a corner button (or Escape) back to the
+  // editor. Display options carry over because the page keeps its settings; the CSS hides the counts, rhymes, header, footer
+  // and files drawer. The screen is kept awake while it is on, where the browser allows it. Nothing here needs the native side.
+  var perfBtn = document.getElementById("perfBtn"), perfExit = document.getElementById("perfExit"), perfOn = false, perfFiles = false, wakeLock = null;
+  if (host) clearBtn.after(perfBtn); // in the apps, Performance view sits right of the "+"
+  function perfWake(on) {
+    try {
+      if (!on) { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } return; }
+      if (wakeLock || typeof navigator === "undefined" || !navigator.wakeLock) return;
+      navigator.wakeLock.request("screen").then(function (lock) {
+        if (!perfOn) { lock.release().catch(function () {}); return; }
+        wakeLock = lock;
+        lock.addEventListener("release", function () { if (wakeLock === lock) wakeLock = null; });
+      }, function () {});
+    } catch (_) {}
+  }
+  function setPerf(on, how) {
+    if (on === perfOn) return;
+    perfOn = on;
+    if (on) root.setAttribute("data-perf", "on"); else root.removeAttribute("data-perf");
+    ed.readOnly = on;
+    perfExit.hidden = !on;
+    if (on) {
+      perfFiles = Boolean(host && filesOpen); // a files drawer would cover the text (or make it inert) on a narrow window
+      if (perfFiles) setFilesOpen(false, false);
+      ed.blur(); // no keyboard on a phone or tablet
+      perfExit.focus();
+      say("Performance view. Press Escape or Back to the editor to return.");
+    } else {
+      if (perfFiles) { perfFiles = false; setFilesOpen(true, false); }
+      if (how === "pointer") ed.focus(); else perfBtn.focus();
+      say("Editor view.");
+    }
+    perfWake(on);
+  }
+  function exitPerf() { setPerf(false, "other"); }
+  perfBtn.addEventListener("click", function () { setPerf(true); });
+  perfExit.addEventListener("click", function (e) { setPerf(false, e && e.detail > 0 ? "pointer" : "keyboard"); });
+  document.addEventListener("keydown", function (e) { if (perfOn && e.key === "Escape") { e.preventDefault(); setPerf(false, "keyboard"); } });
+  document.addEventListener("visibilitychange", function () { if (perfOn && document.visibilityState === "visible") perfWake(true); });
+
   // The native side drives the page through this object (protocol in js/host.js).
   if (host) {
     window.TypewrencherHost = {
@@ -804,6 +847,7 @@
         clearTimeout(renameTimer); hostName = fname.value; // showing a name is not a rename
         var shown = text !== ed.value, found = shown ? AppEditor.strip(text, countable) : null;
         if (shown) {
+          exitPerf(); // the native side replaced the text (New, Open, another file): leave Performance view
           var start = ed.selectionStart, end = ed.selectionEnd, top = ed.scrollTop;
           ed.value = text;
           if (typeof start === "number" && typeof ed.setSelectionRange === "function") {

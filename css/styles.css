@@ -1262,3 +1262,13 @@ html.kb.kb-tall[data-rhymes-lock="on"] .rhyme-panel:not([hidden]) { box-sizing: 
 
 /* The first sentence of About stands on its own line (browser text only; the native apps replace this whole span). */
 .about-lead { display: block; margin-bottom: 0.5em; }
+
+/* Performance view (all platforms): only the text, scrollable and read-only, plus a corner button back to the editor.
+   Every display option still applies. The counts column keeps its width, so lines wrap exactly as they do in the editor. */
+.perf-exit { gap: 0.35rem; padding: 0 0.7rem; }
+html[data-perf="on"] header > :not(#perfExit), html[data-perf="on"] #stripBar, html[data-perf="on"] #rhymeDock,
+html[data-perf="on"] footer, html[data-perf="on"] .files-panel { display: none; }
+html[data-perf="on"] #counts, html[data-perf="on"] #hl { visibility: hidden; }
+html[data-perf="on"] #gutter { border-right-color: transparent; }
+html[data-perf="on"] #ed { caret-color: transparent; }
+html[data-perf="on"] .sheet:focus-within { outline: none; }
