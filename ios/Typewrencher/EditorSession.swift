@@ -25,6 +25,10 @@ final class EditorSession {
     private var operations: [() async -> Void] = []
     private var operating = false
     private var filesRequest = 0        // the newest request for the drawer's list; an older answer that arrives late is dropped
+    private var watcher: OpenFileWatcher?   // tells us when another app changes, moves or deletes the open file
+    private var outsideCheckQueued = false  // a look at the open file is already waiting its turn
+    private var openFileID: NSObjectProtocol?   // what identifies the open file whatever it is called, to find it after a rename
+    private var movedHint: URL?             // where the watcher says the open file went
     private static let saveDelay = 0.4  // seconds after the page's (already debounced) textChanged
 
     private var name: String { fileURL.map { DocumentStore.displayName($0) } ?? "" }
@@ -132,6 +136,8 @@ final class EditorSession {
         // Typing the page has not yet handed over belongs to the file just left, until the page shows this one.
         leaving = old
         store.remember(url)
+        watch(url)
+        noteOpenFileIdentity()
         push(newText: true)
         // An empty untitled file the person walked away from is removed before the list is sent, so it is not listed.
         if let old { await store.removeIfEmptyUntitled(old) }
@@ -209,7 +215,7 @@ final class EditorSession {
         }
         guard await settle() else { push(); return "save failed" }
         do {
-            try await FileAccess.move(url, to: target, caseOnly: caseOnly)
+            try await FileAccess.move(url, to: target, caseOnly: caseOnly, presenter: watcher)
         } catch {
             push()
             notify("Typewrencher couldn\u{2019}t rename \(name): \(Self.reason(error)).")
@@ -218,6 +224,8 @@ final class EditorSession {
         store.setUntitled(url, false)   // a named file is kept even when empty
         fileURL = target
         store.remember(target)
+        watch(target)
+        noteOpenFileIdentity()
         push()
         sendFiles()
         return nil
@@ -236,8 +244,12 @@ final class EditorSession {
             return
         }
         text = newText
+        scheduleSave()
+    }
+
+    // Writes the newest text a moment from now. A save is an operation like any other, so it never overlaps a switch or a rename.
+    private func scheduleSave() {
         saveWork?.cancel()
-        // A save is an operation like any other, so it never overlaps a switch or a rename.
         let work = DispatchWorkItem { [weak self] in self?.perform { _ = await self?.saveNow() } }
         saveWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.saveDelay, execute: work)
@@ -260,8 +272,9 @@ final class EditorSession {
             // new text must not be written into the trash, where it would be emptied away in about 30 days. It stays unsaved,
             // on the page, and is kept as a new file in the app's folder when the app notices (leaveFolderIfLost).
             guard FileManager.default.fileExists(atPath: url.path), !ChosenFolder.isInTrash(url) else { throw MovedOrDeleted() }
-            try await FileAccess.write(saving, to: url)
+            try await FileAccess.write(saving, to: url, presenter: watcher)
             savedText = saving
+            noteOpenFileIdentity()   // the swap in a save makes a new file
             if saveFailure != nil {
                 saveFailure = nil
                 notify("")
@@ -271,6 +284,7 @@ final class EditorSession {
             let reason = Self.reason(error)
             saveFailure = reason
             notify("Typewrencher couldn\u{2019}t save \(name): \(reason). Your text is still on the page; Export keeps a copy.", sticky: true)
+            if error is MovedOrDeleted { openFileMayHaveChanged() }   // the watcher may have missed it: find out where the file went
             return false
         }
     }
@@ -296,6 +310,137 @@ final class EditorSession {
     // Holds the identifier of the background task saveBeforeLeaving starts, so the closures share one value.
     private final class BackgroundTask {
         var id = UIBackgroundTaskIdentifier.invalid
+    }
+
+    // MARK: Changes from outside
+
+    // Remembers what identifies the open file, so it can be found again if it is renamed while the app is away.
+    private func noteOpenFileIdentity() {
+        openFileID = fileURL.flatMap { FileAccess.identity(of: $0) }
+    }
+
+    // Watches the file that is open, and no other. The watcher only says that something may have changed; the look below decides.
+    private func watch(_ url: URL?) {
+        watcher?.stop()
+        watcher = nil
+        movedHint = nil
+        guard let url else { return }
+        let new = OpenFileWatcher(url: url) { [weak self] movedTo in
+            // On the presenter's own queue. A deletion is announced before it happens, so the look comes a moment later; several
+            // reports in a burst become one look (openFileMayHaveChanged).
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(400))
+                if let movedTo { self?.movedHint = movedTo }
+                self?.openFileMayHaveChanged()
+            }
+        }
+        new.start()
+        watcher = new
+    }
+
+    // The open file may have been changed, moved or deleted by another app, or the app came back to the foreground. One look at
+    // a time is waiting in the queue: a request that arrives while one is waiting adds nothing.
+    private func openFileMayHaveChanged() {
+        guard launched, fileURL != nil, !outsideCheckQueued else { return }
+        outsideCheckQueued = true
+        perform {
+            self.outsideCheckQueued = false
+            await self.lookAtOpenFile()
+        }
+    }
+
+    // The Mac app's rule (fileChangedOnDisk): the app's own saves read back as what is already saved and are ignored; an outside
+    // change reloads the page unless the person has typed since the last save, in which case their text is kept (the next save
+    // writes it over the outside change) and the notice line says so. Nothing is ever merged.
+    private func lookAtOpenFile() async {
+        guard let url = fileURL else { return }
+        guard FileManager.default.fileExists(atPath: url.path), !ChosenFolder.isInTrash(url) else {
+            if let renamed = await whereDidItGo(url) { return await followRename(from: url, to: renamed) }
+            return await fileIsGone(url)
+        }
+        noteOpenFileIdentity()   // another app may have replaced the file, which gives it a new identity
+        let disk: String
+        do { disk = try await FileAccess.read(url, presenter: watcher) } catch { return }   // unreadable right now; the next save says why
+        guard disk != savedText else { return }
+        _ = await currentText()
+        guard url == fileURL else { return }
+        if text == disk { savedText = disk; return }   // the person's text and the outside text are the same
+        if text != savedText {
+            savedText = disk   // the file holds the outside text now; the person's text differs from it, so the next save writes theirs
+            scheduleSave()
+            notify("Typewrencher kept your changes; the file was also changed elsewhere.")
+        } else {
+            text = disk
+            savedText = disk
+            push(newText: true, outside: true)
+            sendFiles()
+        }
+    }
+
+    // The open file is no longer at its address. If it was only renamed (it is a .txt file in the same folder, found by the
+    // watcher's report or, when the app was away, by the file's identity), this is where it is now; nil if it was deleted, put in
+    // the trash, or moved out of the folder.
+    private func whereDidItGo(_ old: URL) async -> URL? {
+        let folder = old.deletingLastPathComponent()
+        func usable(_ candidate: URL) -> Bool {
+            candidate.pathExtension.lowercased() == "txt" && !ChosenFolder.isInTrash(candidate)
+                && FileManager.default.fileExists(atPath: candidate.path)
+                && DocumentStore.sameFolder(candidate.deletingLastPathComponent(), folder)
+        }
+        let hint = movedHint
+        movedHint = nil
+        if let hint, usable(hint) { return hint.standardizedFileURL }
+        guard !ChosenFolder.isInTrash(old), let identity = openFileID else { return nil }
+        if let found = await FileAccess.textFile(withIdentifier: identity, in: folder), usable(found) { return found.standardizedFileURL }
+        return nil
+    }
+
+    // The open file was renamed outside the app (in the Files app, say): the app keeps editing the same file under its new name.
+    // The text, the unsaved typing and the undo history are untouched; the page shows the new name. The file may also have been
+    // changed while it was away, so it is looked at again under its new name.
+    private func followRename(from old: URL, to new: URL) async {
+        let oldName = DocumentStore.displayName(old), newName = DocumentStore.displayName(new)
+        store.setUntitled(old, false)   // a renamed file is kept even when empty, as with a rename in the app
+        fileURL = new
+        store.remember(new)
+        watch(new)
+        noteOpenFileIdentity()
+        if saveFailure != nil { saveFailure = nil; notify("") }   // a save that failed because the file was not where it had been
+        if text != savedText { scheduleSave() }   // typing that a save missed while the file was away from its address is saved now
+        push()
+        sendFiles()
+        notify("\u{201c}\(oldName)\u{201d} was renamed to \u{201c}\(newName)\u{201d} outside Typewrencher.")
+        await lookAtOpenFile()
+    }
+
+    // The open file was moved, renamed or deleted outside the app. A file deleted in the Files app goes to Recently Deleted, where
+    // the URL we hold can follow it, so that counts as gone as well; nothing is ever written into the trash. Text typed since the
+    // last save is kept as a new file in the documents folder (the app's own folder if that cannot be reached), then the app moves
+    // to another document and says so. If the text cannot be kept, the app stays where it is and says why.
+    private func fileIsGone(_ url: URL) async {
+        let name = DocumentStore.displayName(url)
+        _ = await currentText()
+        guard url == fileURL else { return }
+        var copy: URL?
+        if text != savedText {
+            let place = ChosenFolder.isReachable(store.folder) ? store : DocumentStore()
+            do {
+                copy = try await place.createFile(named: name, text: text)
+            } catch {
+                notify("\u{201c}\(name)\u{201d} was moved or deleted outside Typewrencher, and Typewrencher couldn\u{2019}t keep your text elsewhere: \(Self.reason(error)). Your text is still on the page; Export keeps a copy.", sticky: true)
+                return
+            }
+        }
+        saveWork?.cancel(); saveWork = nil
+        watch(nil)
+        fileURL = nil; text = ""; savedText = ""
+        if let copy { await openNow(copy) } else { await openFirstDocument() }
+        let note = "\u{201c}\(name)\u{201d} was moved or deleted outside Typewrencher."
+        notify(copy.map { kept in
+            // The old name is free again when the file was moved away, so the copy usually takes it.
+            DocumentStore.displayName(kept) == name ? note + " Your latest text was saved again under the same name."
+                : note + " A copy of your latest text is in the folder as \u{201c}\(DocumentStore.displayName(kept))\u{201d}."
+        } ?? note, sticky: true)
     }
 
     // MARK: Export
@@ -478,7 +623,10 @@ final class EditorSession {
     // The app came back to the foreground: files may have been added, moved or deleted in the Files app.
     // If the documents folder is gone (deleted, in Recently Deleted, an unplugged drive) the app moves to its own folder.
     func refreshFiles() {
-        if !leaveFolderIfLost() { sendFiles() }
+        if !leaveFolderIfLost() {
+            sendFiles()
+            openFileMayHaveChanged()   // changes made without file coordination, or while the app was suspended, are seen here
+        }
     }
 
     private static func lostNotice(_ name: String?) -> String {
@@ -549,9 +697,10 @@ final class EditorSession {
     // MARK: Showing things in the page
 
     // Shows the open document in the page (TypewrencherHost.setDocument sends nothing back).
-    private func push(newText: Bool = false) {
+    private func push(newText: Bool = false, outside: Bool = false) {
         guard let web, let url = fileURL else { return }
-        let args: [String: Any] = ["text": text, "name": DocumentStore.displayName(url)]
+        var args: [String: Any] = ["text": text, "name": DocumentStore.displayName(url)]
+        if outside { args["keepView"] = true }   // a change from another app: the page does not leave Performance view for it
         guard let json = try? JSONSerialization.data(withJSONObject: args), let js = String(data: json, encoding: .utf8) else { return }
         web.evaluateJavaScript("window.TypewrencherHost && window.TypewrencherHost.setDocument(\(js))") { _, _ in
             // A new file's text must not be undoable back to the previous file's.
