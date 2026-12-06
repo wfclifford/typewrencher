@@ -65,6 +65,12 @@ struct FileAccessTests {
         c.expect(kept?.lastPathComponent == "a 2.txt", "a taken name is skipped, got \(String(describing: kept?.lastPathComponent))")
         c.expect((try? await FileAccess.read(url("a.txt"))) == "short", "a taken name is never overwritten")
 
+        // A run of taken names ends with an error instead of searching forever; a free name inside the limit still works.
+        for name in ["cap.txt", "cap 2.txt", "cap 3.txt"] { try! Data("x".utf8).write(to: url(name)) }
+        do { _ = try await FileAccess.create(named: "cap", contents: Data(), in: folder, limit: 3); c.expect(false, "three taken names with a limit of 3 should throw") }
+        catch { c.expect((error as? CocoaError)?.code == .fileWriteFileExists, "the name search gives up with fileWriteFileExists, got \(error)") }
+        c.expect((try? await FileAccess.create(named: "cap", contents: Data(), in: folder, limit: 4))?.lastPathComponent == "cap 4.txt", "a free name inside the limit is found")
+
         // Renaming, and a rename that only changes case.
         do {
             try await FileAccess.move(url("a.txt"), to: url("b.txt"), caseOnly: false)
