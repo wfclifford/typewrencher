@@ -1278,7 +1278,8 @@ html.kb.kb-tall[data-rhymes-lock="on"] .rhyme-panel:not([hidden]) { box-sizing: 
 .about-lead { display: block; margin-bottom: 0.5em; }
 
 /* Performance view (all platforms): only the text, scrollable and read-only, plus a corner button back to the editor.
-   Every display option still applies. The counts column keeps its width, so lines wrap exactly as they do in the editor. */
+   Every display option still applies. The syllable-count gutter goes, so the text is centered and wider by the gutter's width: lines can wrap a little
+   differently than in the editor (the editor re-measures on resize, so counts are right again on return). */
 /* The button back to the editor floats in the top-right corner over the text: the same monitor icon as the Performance button,
    a round translucent face, and a 44px tap area. The header gives up its row (display: contents) so the text uses the whole screen. */
 html[data-perf="on"] header { display: contents; }
@@ -1290,8 +1291,8 @@ html[data-perf="on"] .perf-exit::before { content: ""; position: absolute; inset
 html[data-perf="on"] .perf-exit svg { position: relative; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html[data-perf="on"] header > :not(#perfExit), html[data-perf="on"] #stripBar, html[data-perf="on"] #rhymeDock,
 html[data-perf="on"] footer, html[data-perf="on"] .files-panel, html[data-perf="on"] #hostNote { display: none; }
-html[data-perf="on"] #counts, html[data-perf="on"] #hl { visibility: hidden; }
-html[data-perf="on"] #gutter { border-right-color: transparent; }
+html[data-perf="on"] #hl { visibility: hidden; }
+html[data-perf="on"] #gutter { display: none; }
 html[data-perf="on"] #ed { caret-color: transparent; }
 html[data-perf="on"] .sheet:focus-within { outline: none; }
 html[data-perf="on"] .sheet { border-color: transparent; } /* nothing frames the text */

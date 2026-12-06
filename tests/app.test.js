@@ -2616,8 +2616,8 @@ test('Performance view: display options carry over untouched, and the CSS hides 
   assert.equal(Object.keys(b.saved).some(k => /perf/i.test(k)), false, 'the view is never remembered: a reload opens the editor');
   const css = read('css/styles.css');
   assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\), html\[data-perf="on"\] #stripBar, html\[data-perf="on"\] #rhymeDock,\s*html\[data-perf="on"\] footer, html\[data-perf="on"\] \.files-panel, html\[data-perf="on"\] #hostNote \{ display: none; \}/);
-  assert.match(css, /html\[data-perf="on"\] #counts, html\[data-perf="on"\] #hl \{ visibility: hidden; \}/, 'hidden, not removed: lines wrap as in the editor');
-  assert.doesNotMatch(css, /html\[data-perf="on"\] #gutter \{[^}]*display: none/);
+  assert.match(css, /html\[data-perf="on"\] #hl \{ visibility: hidden; \}/, 'the rhyme highlight mirror stays hidden');
+  assert.match(css, /html\[data-perf="on"\] #gutter \{ display: none; \}/, 'no count gutter: the text is centered and a little wider');
 });
 test('Performance view: new text leaves it (erase, Open, and the native side replacing the text)', async () => {
   const b = boot(), n = b.nodes, root = b.document.documentElement;
