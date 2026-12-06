@@ -431,6 +431,21 @@ html:not([data-host="mac"]) .icon-app, html[data-host="mac"] .icon-web { display
 #hl::-webkit-scrollbar { background: transparent; }
 #hl::-webkit-scrollbar-thumb { background: transparent; }
 #ed.wrap ~ #hl { white-space: pre-wrap; overflow-wrap: break-word; }
+/* Bracketed notes ([Chorus], [x2]): a tinted box, drawn behind nothing and over nothing but the text layer, so the caret and the
+   selection show through. The monochrome tones cannot tint, so they get a solid box drawn with background gradients. */
+#hl .bnote { border-radius: 5px; padding: 0 3px; margin: 0 -3px; background: rgba(128, 128, 128, 0.22); }
+@supports (background: color-mix(in srgb, red 10%, transparent)) {
+  #hl .bnote { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+}
+:root:is([data-tone="hc-bw"], [data-tone="terminal"], [data-tone="amber"], [data-tone="hc-yellow"], [data-tone="eink"]) #hl .bnote {
+  /* No padding or margin, so the text keeps lining up with the text box; the box is four 2px strips (e-ink removes box-shadows). */
+  padding: 0; margin: 0; border-radius: 0;
+  background:
+    linear-gradient(var(--ink), var(--ink)) left top / 100% 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) left bottom / 100% 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) left top / 2px 100% no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right top / 2px 100% no-repeat;
+}
 #hl mark {
   color: transparent; background: transparent; border-radius: 4px; padding: 0 2px; margin: 0 -2px;
   box-shadow: inset 0 -2px 0 var(--count);
@@ -1292,6 +1307,7 @@ html[data-perf="on"] .perf-exit svg { position: relative; width: 1.1rem; height:
 html[data-perf="on"] header > :not(#perfExit), html[data-perf="on"] #stripBar, html[data-perf="on"] #rhymeDock,
 html[data-perf="on"] footer, html[data-perf="on"] .files-panel, html[data-perf="on"] #hostNote { display: none; }
 html[data-perf="on"] #hl { visibility: hidden; }
+html[data-perf="on"] #hl .bnote { visibility: visible; } /* notes keep their box */
 html[data-perf="on"] #gutter { display: none; }
 html[data-perf="on"] #ed { caret-color: transparent; }
 html[data-perf="on"] .sheet:focus-within { outline: none; }

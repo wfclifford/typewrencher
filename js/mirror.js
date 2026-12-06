@@ -4,19 +4,31 @@
  *
  * It copies the editor's text, in the editor's font and wrapping, so two things can be drawn exactly over it:
  *   - a mark on the word the Rhymes panel is checking (setMark), and
- *   - a block cursor in the retro tones (setCaret), drawn at the caret while the editor has focus and nothing is selected.
- * Only <mark> and .bc elements are visible (css/styles.css); the layer never takes taps. It is rebuilt on every change, so a
+ *   - a block cursor in the retro tones (setCaret), drawn at the caret while the editor has focus and nothing is selected, and
+ *   - a box around each bracketed note such as [Chorus] or [x2] (setNotes), the same matched pairs on one line that the syllable
+ *     counter leaves out (js/syllables.js).
+ * Only <mark>, .bnote and .bc elements are visible (css/styles.css); the layer never takes taps. It is rebuilt on every change, so a
  * fresh cursor restarts its blink and stays solid while you type.
  */
 (function (root) {
   'use strict';
 
-  // Fill `el` with `value`, marking [mark.start, mark.end) and putting the cursor cell at `caret` (an index, or null).
-  function paint(doc, el, value, mark, caret) {
+  // The bracketed notes in `value`: matched [..] pairs on one line, as [start, end) ranges (js/syllables.js leaves the same ones out).
+  function noteRanges(value) {
+    const out = [], re = /\[[^\[\]\n]*\]/g;
+    let m;
+    while ((m = re.exec(value))) out.push([m.index, m.index + m[0].length]);
+    return out;
+  }
+
+  // Fill `el` with `value`, marking [mark.start, mark.end), boxing each note range, and putting the cursor cell at `caret`
+  // (an index, or null).
+  function paint(doc, el, value, mark, caret, notes) {
     el.textContent = '';
     const len = value.length;
     const markOk = mark && mark.end > mark.start && mark.start >= 0 && mark.end <= len;
-    if (!markOk && caret === null) return;
+    notes = notes || [];
+    if (!markOk && caret === null && !notes.length) return;
 
     function plain(parent, a, b) { if (b > a) parent.appendChild(doc.createTextNode(value.slice(a, b))); }
     function eol(parent) { const s = doc.createElement('span'); s.className = 'bc eol'; parent.appendChild(s); }
@@ -32,25 +44,37 @@
       }
       plain(parent, caret, b);
     }
+    // value[a, b), with the rhyme mark wherever it falls inside.
+    function range(parent, a, b) {
+      if (b <= a) return;
+      if (!markOk || mark.end <= a || mark.start >= b) return emit(parent, a, b);
+      const s = Math.max(a, mark.start), e = Math.min(b, mark.end);
+      emit(parent, a, s);
+      const m = doc.createElement('mark'); emit(m, s, e); parent.appendChild(m);
+      emit(parent, e, b);
+    }
 
-    if (markOk) {
-      emit(el, 0, mark.start);
-      const m = doc.createElement('mark'); emit(m, mark.start, mark.end); el.appendChild(m);
-      emit(el, mark.end, len);
-    } else emit(el, 0, len);
+    let pos = 0;
+    notes.forEach(function (n) {
+      range(el, pos, n[0]);
+      const box = doc.createElement('span'); box.className = 'bnote'; range(box, n[0], n[1]); el.appendChild(box);
+      pos = n[1];
+    });
+    range(el, pos, len);
     if (caret !== null && caret >= len) eol(el);
-    el.appendChild(doc.createTextNode('​')); // keeps a trailing newline's height, like the editor
+    el.appendChild(doc.createTextNode('\u200b')); // keeps a trailing newline's height, like the editor
   }
 
   function create(opts) {
     const ta = opts.textarea, el = opts.el, doc = opts.document || document;
-    let mark = null, caretOn = false, queued = false, empty = true;
+    let mark = null, caretOn = false, notesOn = false, queued = false, empty = true;
 
     function draw() {
       queued = false;
       const caret = caretOn && doc.activeElement === ta && ta.selectionStart === ta.selectionEnd ? ta.selectionStart : null;
-      if (!mark && caret === null) { if (!empty) { el.textContent = ''; empty = true; } return; }
-      paint(doc, el, ta.value, mark, caret); empty = false;
+      const notes = notesOn ? noteRanges(ta.value) : [];
+      if (!mark && caret === null && !notes.length) { if (!empty) { el.textContent = ''; empty = true; } return; }
+      paint(doc, el, ta.value, mark, caret, notes); empty = false;
       el.scrollTop = ta.scrollTop; el.scrollLeft = ta.scrollLeft;
     }
     function schedule() {
@@ -66,12 +90,13 @@
     return {
       setMark: function (m) { mark = m ? { start: m.start, end: m.end } : null; draw(); },
       setCaret: function (on) { caretOn = !!on; draw(); },
+      setNotes: function (on) { notesOn = !!on; draw(); },
       refresh: draw,
       destroy: function () { doc.removeEventListener('selectionchange', onSelection); mark = null; caretOn = false; draw(); }
     };
   }
 
-  const api = { create: create, paint: paint };
+  const api = { create: create, paint: paint, noteRanges: noteRanges };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AppMirror = api;
 })(typeof self !== 'undefined' ? self : this);

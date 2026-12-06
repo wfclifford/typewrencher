@@ -1740,6 +1740,37 @@ test('block cursor: drawn only in the mirror, on the caret character, never over
   assert.match(read('js/app.js'), /mirror\.setCaret\(t === "terminal" \|\| t === "amber"\)/);
 });
 
+test('bracketed notes: boxed in the mirror (matched pairs on one line, as the counter reads them), with mark and cursor still inside', () => {
+  assert.deepEqual(AppMirror.noteRanges('[Chorus]\nla [x2] la\n[stray\nok] [a [b] c]'), [[0, 8], [12, 16], [34, 37]], 'matched pairs on one line only; nested ones box the inner pair');
+  assert.deepEqual(AppMirror.noteRanges('no notes'), []);
+  const N = miniDom(), hl = new N('div');
+  global.document = {createElement: x => new N(x), createTextNode: x => Object.assign(new N('#text'), {_text: String(x)}), addEventListener() {}, removeEventListener() {}, activeElement: null};
+  const ta = Object.assign(new N('textarea'), {value: '[Verse] la rough [x2]\nend', selectionStart: 0, selectionEnd: 0, scrollTop: 0, scrollLeft: 0});
+  const m = AppMirror.create({textarea: ta, el: hl, document: global.document});
+  const notes = () => hl.all(n => (n.className || '') === 'bnote');
+  assert.equal(notes().length, 0, 'off until switched on'); assert.equal(hl.textContent, '');
+  m.setNotes(true); assert.deepEqual(notes().map(n => n.textContent), ['[Verse]', '[x2]']); assert.equal(hl.textContent.replace('\u200b', ''), ta.value, 'text is unchanged');
+  m.setMark({start: 8, end: 13}); assert.equal(hl.all(n => n.tagName === 'MARK' || n.nodeName === 'MARK' || n.tag === 'mark').length, 1, 'the rhyme mark still shows between notes');
+  m.setMark({start: 1, end: 6}); assert.equal(notes()[0].textContent, '[Verse]', 'a mark inside a note stays inside its box');
+  m.setMark(null); document.activeElement = ta; m.setCaret(true); ta.selectionStart = ta.selectionEnd = 3; m.refresh();
+  assert.equal(notes()[0].all(n => (n.className || '').split(' ').includes('bc')).length, 1, 'the cursor cell is drawn inside the box');
+  m.setCaret(false); m.setNotes(false); assert.equal(hl.textContent, '');
+  const css = read('css/styles.css'), html = read('index.html'), app = read('js/app.js');
+  assert.match(css, /#hl \.bnote \{ border-radius: 5px; padding: 0 3px; margin: 0 -3px; background: rgba\(128, 128, 128, 0\.22\); \}/);
+  assert.match(css, /#hl \.bnote \{ background: color-mix\(in srgb, var\(--ink\) 22%, transparent\); \}/);
+  assert.match(css, /\[data-tone="eink"\]\) #hl \.bnote \{[^}]*padding: 0; margin: 0; border-radius: 0;[^}]*linear-gradient\(var\(--ink\), var\(--ink\)\) right top \/ 2px 100% no-repeat;/s, 'monochrome tones: a gradient box, no fill, no shadow');
+  assert.match(css, /html\[data-perf="on"\] #hl \.bnote \{ visibility: visible; \}/, 'notes keep their box in Performance view');
+  assert.match(html, /id="notesToggle" type="checkbox" role="switch" checked aria-describedby="notesHint"/); assert.match(html, /<span>Mark \[bracketed\] notes<\/span>/);
+  assert.match(app, /setNotes\(load\("syl-notes"\) !== "off"\)/); assert.equal(AppPreferences.defaults['syl-notes'], 'on');
+});
+test('bracketed notes switch: on by default, remembered, announced, and reset with the other settings', () => {
+  const b = bootWeb(), n = b.nodes;
+  assert.equal(n.notesToggle.checked, true);
+  n.notesToggle.checked = false; n.notesToggle.emit('change'); b.flush(60); assert.equal(b.saved['syl-notes'], 'off'); assert.equal(n.status.textContent, 'Bracketed notes are not marked.');
+  n.notesToggle.checked = true; n.notesToggle.emit('change'); assert.equal(b.saved['syl-notes'], 'on');
+  const again = bootWeb({'syl-notes': 'off'}); assert.equal(again.nodes.notesToggle.checked, false, 'a saved choice comes back');
+  again.nodes.resetPrefs.click(); assert.equal(again.nodes.notesToggle.checked, true); assert.equal(again.saved['syl-notes'], 'on');
+});
 test('content security policy: strict, matches what the app really loads, no inline scripts', () => {
   const html = read('index.html');
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)[1];
