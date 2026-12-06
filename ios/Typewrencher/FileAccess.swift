@@ -13,12 +13,13 @@ nonisolated enum FileAccess {
 
     // MARK: Reading
 
-    // The file's text, read under a coordinated read that does not ask other presenters to save first.
-    static func read(_ url: URL) async throws -> String {
+    // The file's text, read under a coordinated read that does not ask other presenters to save first. `presenter` is the
+    // watcher of the open file when it is the open file that is read: the originator of a coordination is not told about it.
+    static func read(_ url: URL, presenter: NSFilePresenter? = nil) async throws -> String {
         try await run(on: readQueue) {
             var coordinationError: NSError?
             var outcome: Result<String, Error>?
-            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readURL in
+            NSFileCoordinator(filePresenter: presenter).coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readURL in
                 outcome = Result { try TextFile.read(readURL) }
             }
             if let coordinationError { throw coordinationError }
@@ -50,10 +51,12 @@ nonisolated enum FileAccess {
 
     // MARK: Writing
 
-    // The text swapped into the file as a replacement (see TextFile.write for the atomic swap and its fallback).
-    static func write(_ text: String, to url: URL) async throws {
+    // The text swapped into the file as a replacement (see TextFile.write for the atomic swap and its fallback). When it is
+    // the open file that is written, `presenter` is its watcher: the app's own save is not reported to it as a change made by
+    // someone else.
+    static func write(_ text: String, to url: URL, presenter: NSFilePresenter? = nil) async throws {
         try await run(on: writeQueue) {
-            try coordinatedWrite(at: url, options: .forReplacing) { try TextFile.write(text, to: $0) }
+            try coordinatedWrite(at: url, options: .forReplacing, presenter: presenter) { try TextFile.write(text, to: $0) }
         }
     }
 
@@ -82,9 +85,9 @@ nonisolated enum FileAccess {
 
     // Renames or moves a file. On a case-insensitive volume a rename that only changes case can be refused as "already
     // exists"; then it goes through a temporary name in the same folder.
-    static func move(_ url: URL, to target: URL, caseOnly: Bool) async throws {
+    static func move(_ url: URL, to target: URL, caseOnly: Bool, presenter: NSFilePresenter? = nil) async throws {
         try await run(on: writeQueue) {
-            let coordinator = NSFileCoordinator(filePresenter: nil)
+            let coordinator = NSFileCoordinator(filePresenter: presenter)
             var coordinationError: NSError?
             var failure: Error?
             if caseOnly {
@@ -132,10 +135,10 @@ nonisolated enum FileAccess {
 
     // MARK: Plumbing
 
-    private static func coordinatedWrite<T>(at url: URL, options: NSFileCoordinator.WritingOptions, _ body: (URL) throws -> T) throws -> T {
+    private static func coordinatedWrite<T>(at url: URL, options: NSFileCoordinator.WritingOptions, presenter: NSFilePresenter? = nil, _ body: (URL) throws -> T) throws -> T {
         var coordinationError: NSError?
         var outcome: Result<T, Error>?
-        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: options, error: &coordinationError) { writeURL in
+        NSFileCoordinator(filePresenter: presenter).coordinate(writingItemAt: url, options: options, error: &coordinationError) { writeURL in
             outcome = Result { try body(writeURL) }
         }
         if let coordinationError { throw coordinationError }

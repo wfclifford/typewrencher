@@ -136,6 +136,73 @@ struct FileAccessTests {
         c.expect(ticks == 5, "the caller keeps running while a read waits")
         _ = await pending.value; await slow.value
 
+        // The watcher of the open file (OpenFileWatcher): outside changes are reported, the app's own are not.
+        final class Count: @unchecked Sendable {
+            private let lock = NSLock(); private var n = 0
+            func bump() { lock.lock(); n += 1; lock.unlock() }
+            var value: Int { lock.lock(); defer { lock.unlock() }; return n }
+        }
+        let watched = url("watched.txt")
+        try! Data("start".utf8).write(to: watched)
+        let heard = Count()
+        let watcher = OpenFileWatcher(url: watched) { heard.bump() }
+        watcher.start()
+        func quiet(_ seconds: Double = 1.2) async { try? await Task.sleep(for: .seconds(seconds)) }
+        func outsideWrite(_ text: String) {
+            var error: NSError?
+            NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: watched, options: .forReplacing, error: &error) { u in try? Data(text.utf8).write(to: u, options: .atomic) }
+        }
+        await quiet()
+        let before = heard.value
+        outsideWrite("from another app")
+        await quiet()
+        c.expect(heard.value > before, "an outside coordinated write is reported to the watcher")
+        c.expect((try? await FileAccess.read(watched)) == "from another app", "and the outside text is what the file holds")
+
+        let beforeOwn = heard.value
+        try? await FileAccess.write("my own save", to: watched, presenter: watcher)
+        _ = try? await FileAccess.read(watched, presenter: watcher)
+        await quiet()
+        c.expect(heard.value == beforeOwn, "the app's own save and read (watcher as originator) are not reported (\(heard.value - beforeOwn) calls)")
+
+        let beforeControl = heard.value
+        try? await FileAccess.write("saved without the originator", to: watched)
+        await quiet()
+        c.expect(heard.value > beforeControl, "control: the same save without the originator is reported, so the exclusion above is real")
+
+        let beforeMove = heard.value
+        try? await FileAccess.move(watched, to: url("watched-renamed.txt"), caseOnly: false, presenter: watcher)
+        await quiet()
+        c.expect(heard.value == beforeMove, "the app's own rename (watcher as originator) is not reported (\(heard.value - beforeMove) calls)")
+        try? FileManager.default.moveItem(at: url("watched-renamed.txt"), to: watched)
+        await quiet()
+
+        let beforeOutsideMove = heard.value
+        var moveError: NSError?
+        let movedTo = url("moved-away.txt")
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: watched, options: .forMoving, writingItemAt: movedTo, options: .forReplacing, error: &moveError) { from, to in
+            try? FileManager.default.moveItem(at: from, to: to)
+        }
+        await quiet()
+        c.expect(heard.value > beforeOutsideMove, "an outside rename or move is reported")
+        try? FileManager.default.moveItem(at: movedTo, to: watched)
+        await quiet()
+
+        let beforeDelete = heard.value
+        var deleteError: NSError?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: watched, options: .forDeleting, error: &deleteError) { u in try? FileManager.default.removeItem(at: u) }
+        await quiet()
+        c.expect(heard.value > beforeDelete, "an outside delete is reported")
+
+        // Informational, not a check: is a change made without any coordination reported?
+        try? Data("back".utf8).write(to: watched)
+        await quiet()
+        let beforeRaw = heard.value
+        try? Data("uncoordinated".utf8).write(to: watched)
+        await quiet(2.0)
+        print("note: an uncoordinated write was \(heard.value > beforeRaw ? "reported" : "NOT reported") to the watcher")
+        watcher.stop()
+
         print("\(c.passed) checks passed, \(c.failed) failed")
         exit(c.failed == 0 ? 0 : 1)
     }
