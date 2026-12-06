@@ -1756,9 +1756,10 @@ test('bracketed notes: boxed in the mirror (matched pairs on one line, as the co
   assert.equal(notes()[0].all(n => (n.className || '').split(' ').includes('bc')).length, 1, 'the cursor cell is drawn inside the box');
   m.setCaret(false); m.setNotes(false); assert.equal(hl.textContent, '');
   const css = read('css/styles.css'), html = read('index.html'), app = read('js/app.js');
-  assert.match(css, /#hl \.bnote \{ border-radius: 5px; padding: 0 3px; margin: 0 -3px; background: rgba\(128, 128, 128, 0\.22\); \}/);
-  assert.match(css, /#hl \.bnote \{ background: color-mix\(in srgb, var\(--ink\) 22%, transparent\); \}/);
-  assert.match(css, /\[data-tone="eink"\]\) #hl \.bnote \{[^}]*padding: 0; margin: 0; border-radius: 0;[^}]*linear-gradient\(var\(--ink\), var\(--ink\)\) right top \/ 2px 100% no-repeat;/s, 'monochrome tones: a gradient box, no fill, no shadow');
+  assert.match(css, /\n\.bnote \{ border-radius: 5px; padding: 0 3px; margin: 0 -3px; background: rgba\(128, 128, 128, 0\.22\); \}/);
+  assert.match(css, /\n  \.bnote \{ background: color-mix\(in srgb, var\(--ink\) 22%, transparent\); \}/);
+  assert.match(css, /\[data-tone="eink"\]\) \.bnote \{[^}]*padding: 0; margin: 0; border-radius: 0;[^}]*linear-gradient\(var\(--ink\), var\(--ink\)\) right top \/ 2px 100% no-repeat;/s, 'monochrome tones: a gradient box, no fill, no shadow');
+  assert.match(html, /Anything in <span class="bnote">\[square brackets\]<\/span>[^]*<span class="bnote">\[Verse 1\]<\/span>[^]*<span class="bnote">\[Chorus\]<\/span>/, 'the About examples use the same box');
   assert.match(css, /html\[data-perf="on"\] #hl \.bnote \{ visibility: visible; \}/, 'notes keep their box in Performance view');
   assert.match(html, /id="notesToggle" type="checkbox" role="switch" checked aria-describedby="notesHint"/); assert.match(html, /<span>Mark \[bracketed\] notes<\/span>/);
   assert.match(app, /setNotes\(load\("syl-notes"\) !== "off"\)/); assert.equal(AppPreferences.defaults['syl-notes'], 'on');

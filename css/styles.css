@@ -432,12 +432,12 @@ html:not([data-host="mac"]) .icon-app, html[data-host="mac"] .icon-web { display
 #hl::-webkit-scrollbar-thumb { background: transparent; }
 #ed.wrap ~ #hl { white-space: pre-wrap; overflow-wrap: break-word; }
 /* Bracketed notes ([Chorus], [x2]): a tinted box, drawn behind nothing and over nothing but the text layer, so the caret and the
-   selection show through. The monochrome tones cannot tint, so they get a solid box drawn with background gradients. */
-#hl .bnote { border-radius: 5px; padding: 0 3px; margin: 0 -3px; background: rgba(128, 128, 128, 0.22); }
+   selection show through. The same box styles the examples in the About text (class bnote there too). The monochrome tones cannot tint, so they get a solid box drawn with background gradients. */
+.bnote { border-radius: 5px; padding: 0 3px; margin: 0 -3px; background: rgba(128, 128, 128, 0.22); }
 @supports (background: color-mix(in srgb, red 10%, transparent)) {
-  #hl .bnote { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .bnote { background: color-mix(in srgb, var(--ink) 22%, transparent); }
 }
-:root:is([data-tone="hc-bw"], [data-tone="terminal"], [data-tone="amber"], [data-tone="hc-yellow"], [data-tone="eink"]) #hl .bnote {
+:root:is([data-tone="hc-bw"], [data-tone="terminal"], [data-tone="amber"], [data-tone="hc-yellow"], [data-tone="eink"]) .bnote {
   /* No padding or margin, so the text keeps lining up with the text box; the box is four 2px strips (e-ink removes box-shadows). */
   padding: 0; margin: 0; border-radius: 0;
   background:
