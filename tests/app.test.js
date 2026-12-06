@@ -1040,7 +1040,8 @@ test('About text is as written', () => {
   assert.doesNotMatch(about, /<p><strong>Typewrencher™<\/strong><\/p>[\s\S]*<p><strong>Typewrencher™<\/strong><\/p>[\s\S]*<p><strong>WORD/, 'the first trailing line is plain, the next two are bold');
   assert.match(paras[5], /^<strong>ABSOLUTELY NO WARRANTY[^<]*<\/strong>$/, 'the warranty line is bold');
   assert.equal((paras[1].match(/class="flag"/g) || []).length, 2, 'the same ~ and \u00b1 icons as the margin');
-  assert.match(about, /<strong>There is no Save, only Export!<\/strong>/, 'the export sentence is emphasized');
+  assert.match(about, /<strong class="about-lead">There is no Save, only Export!<\/strong>/, 'the export sentence is emphasized'); assert.match(read('css/styles.css'), /\.about-lead \{[^}]*display: block/, 'and stands on its own line');
+  assert.match(read('index.html'), /like <i>night\/mine<\/i>\. - Not recommended\./, 'the near-rhymes help ends with the recommendation');
 });
 
 // ---- Share sheet save and Open .txt
@@ -1273,13 +1274,15 @@ const rhymeApp = (saved = {}, over = {}) => {
   return {b: boot(saved, true, {globals}), calls};
 };
 const settle = async () => { for (let i = 0; i < 4; i++) await tick(); };
-test('rhymes setting: off by default, dock hidden, options hidden, nothing downloaded', async () => {
+test('rhymes setting: on by default, dock and options shown, dictionary loaded at start; saved off hides it and downloads nothing', async () => {
   const {b, calls} = rhymeApp(), n = b.nodes; await settle();
-  assert.equal(AppPreferences.defaults['syl-rhymes'], 'off'); assert.equal(n.rhymesEnabled.checked, false);
-  assert.equal(n.rhymeDock.hidden, true); assert.equal(n.rhymeOptions.hidden, true); assert.equal(calls.pron, 0);
+  assert.equal(AppPreferences.defaults['syl-rhymes'], 'on'); assert.equal(n.rhymesEnabled.checked, true);
+  assert.equal(n.rhymeDock.hidden, false); assert.equal(n.rhymeOptions.hidden, false); assert.equal(calls.pron, 1);
+  const off = rhymeApp({'syl-rhymes': 'off'}); await settle(); const m = off.b.nodes;
+  assert.equal(m.rhymesEnabled.checked, false); assert.equal(m.rhymeDock.hidden, true); assert.equal(m.rhymeOptions.hidden, true); assert.equal(off.calls.pron, 0);
 });
 test('rhymes setting: enabling loads the dictionary, shows the dock and options, defaults to exact rhymes with rich rhymes excluded', async () => {
-  const store = {}, {b, calls} = rhymeApp(store), n = b.nodes;
+  const store = {'syl-rhymes': 'off'}, {b, calls} = rhymeApp(store), n = b.nodes;
   n.rhymesEnabled.checked = true; n.rhymesEnabled.emit('change'); await settle();
   assert.equal(n.rhymeDock.hidden, false); assert.equal(n.rhymeOptions.hidden, false);
   assert.equal(calls.pron, 1); assert.equal(calls.attach.length, 1);
@@ -1287,7 +1290,7 @@ test('rhymes setting: enabling loads the dictionary, shows the dock and options,
   assert.equal(n.rhymeNear.checked, false, 'Include near rhymes is off: exact rhymes only'); assert.equal(n.rhymeRich.checked, false, 'Include rich rhymes is off');
   assert.equal(store['syl-rhymes'], 'on');
 });
-test('rhymes setting: Perfect/Near and Include rich rhymes drive the panel and persist; Reset turns it all off', async () => {
+test('rhymes setting: Perfect/Near and Include rich rhymes drive the panel and persist; Reset restores the defaults', async () => {
   const store = {'syl-rhymes': 'on'}, {b, calls} = rhymeApp(store); const n = b.nodes; await settle();
   assert.equal(calls.pron, 1, 'a saved setting loads the dictionary at start'); assert.equal(n.rhymeDock.hidden, false);
   assert.equal(n.rhymeToggle.getAttribute('aria-expanded'), 'true', 'the dock starts expanded');
@@ -1295,7 +1298,7 @@ test('rhymes setting: Perfect/Near and Include rich rhymes drive the panel and p
   assert.equal(store['syl-rhymes-type'], 'near'); assert.equal(store['syl-rhymes-include-rich'], 'on');
   n.rhymeToggle.click(); assert.equal(n.rhymePanel.hidden, true); assert.equal(store['syl-rhymes-open'], 'off');
   n.resetPrefs.click(); await settle();
-  assert.equal(n.rhymesEnabled.checked, false); assert.equal(n.rhymeDock.hidden, true); assert.equal(n.rhymeOptions.hidden, true);
+  assert.equal(n.rhymesEnabled.checked, true, 'Show rhymes is on by default'); assert.equal(n.rhymeDock.hidden, false); assert.equal(n.rhymeOptions.hidden, false);
   assert.equal(n.rhymeNear.checked, false); assert.equal(n.rhymeRich.checked, false); assert.equal(n.rhymePanel.hidden, false);
 });
 test('rhymes setting: the panel markup no longer holds Perfect/Near or Include rich rhymes', () => {
@@ -1688,7 +1691,7 @@ test('keyboard layout: html.kb is set from the visual viewport, and CSS turns Rh
 test('README: Safari save wording and offline dictionary download are explained', () => {
   const r = read('README.md');
   assert.equal(/Safari cannot save back/.test(r), false); assert.match(r, /Ask for each download/);
-  assert.match(r, /Go online and open the app once so the syllable\s+dictionary downloads/); assert.match(r, /do that before going offline/);
+  assert.match(r, /Go online and open the app once so the syllable\s+dictionary downloads/); assert.match(r, /turn them on while online before going offline/);
 });
 
 test('High contrast (yellow) tone: black on yellow in light, yellow on black in dark, one ink on one background, valid preference', () => {
@@ -2250,19 +2253,19 @@ test('release number counts merges on main that changed a site file, and needs f
   assert.throws(() => releaseNumber(shallow, ['index.html']), /shallow/);
   assert.throws(() => releaseNumber(fs.mkdtempSync(path.join(os.tmpdir(), 'rel-none-')), ['index.html']), /Cannot count releases/);
 });
-test('Lock Rhymes height: switch sits under Show rhymes and above Include near rhymes; off by default; saved and reset', async () => {
+test('Lock Rhymes height: switch sits under Show rhymes and above Include near rhymes; on by default; saved and reset', async () => {
   const html = read('index.html'), pos = s => html.indexOf(s);
   assert.ok(pos('id="rhymesEnabled"') < pos('id="rhymeLock"') && pos('id="rhymeLock"') < pos('id="rhymeNear"'), 'order: Show rhymes, Lock Rhymes height, Include near rhymes');
   assert.ok(pos('id="rhymeLock"') > pos('<div id="rhymeOptions"'), 'inside the options that show only when Rhymes is on');
   assert.match(html, /<input id="rhymeLock" type="checkbox" role="switch"/); assert.match(html, /Lock Rhymes height/);
   const store = {}, {b} = rhymeApp(store), n = b.nodes; await settle();
-  assert.equal(n.rhymeLock.checked, false); assert.equal(b.document.documentElement.getAttribute('data-rhymes-lock'), null);
-  n.rhymeLock.checked = true; n.rhymeLock.emit('change');
-  assert.equal(b.document.documentElement.getAttribute('data-rhymes-lock'), 'on'); assert.equal(store['syl-rhymes-lock'], 'on');
+  assert.equal(n.rhymeLock.checked, true, 'on by default'); assert.equal(b.document.documentElement.getAttribute('data-rhymes-lock'), 'on');
+  n.rhymeLock.checked = false; n.rhymeLock.emit('change');
+  assert.equal(b.document.documentElement.getAttribute('data-rhymes-lock'), null); assert.equal(store['syl-rhymes-lock'], 'off');
   n.resetPrefs.click(); await settle();
-  assert.equal(n.rhymeLock.checked, false); assert.equal(b.document.documentElement.getAttribute('data-rhymes-lock'), null); assert.equal(store['syl-rhymes-lock'], 'off');
-  const again = rhymeApp({'syl-rhymes-lock': 'on'}); await settle();
-  assert.equal(again.b.document.documentElement.getAttribute('data-rhymes-lock'), 'on', 'a saved lock is restored');
+  assert.equal(n.rhymeLock.checked, true); assert.equal(b.document.documentElement.getAttribute('data-rhymes-lock'), 'on'); assert.equal(store['syl-rhymes-lock'], 'on');
+  const again = rhymeApp({'syl-rhymes-lock': 'off'}); await settle();
+  assert.equal(again.b.document.documentElement.getAttribute('data-rhymes-lock'), null, 'a saved off is restored');
 });
 test('Lock Rhymes height CSS: tall desktop size, tall keyboard layout only, never the short one-row layout', () => {
   const css = read('css/styles.css');

@@ -4,9 +4,9 @@
   const defaults = Object.freeze({
     'syl-tone': 'terminal', 'syl-theme': 'dark', 'syl-font': 'mono',
     'syl-textsize': '2', 'syl-wrap': 'on', 'syl-counts': 'off',
-    'syl-totals': 'off', 'syl-cmudict-enabled': 'on', 'syl-supplement': 'on', 'syl-rhymes': 'off',
+    'syl-totals': 'off', 'syl-cmudict-enabled': 'on', 'syl-supplement': 'on', 'syl-rhymes': 'on',
     'syl-rhymes-open': 'on', 'syl-rhymes-type': 'perfect', 'syl-rhymes-include-rich': 'off',
-    'syl-rhymes-lock': 'off', 'syl-width': 'standard',
+    'syl-rhymes-lock': 'on', 'syl-width': 'standard',
     'syl-files': 'off', // Mac app only: the files drawer beside the text
     'syl-keepdraft': 'on' // browser only: keep a draft of the text in this browser
   });

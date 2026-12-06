@@ -1259,3 +1259,6 @@ html.kb .rhyme-hint, html.kb .rhyme-more { display: none; }
 /* Lock Rhymes height: keep the open panel at its tallest size. Short keyboard-open screens (kb without kb-tall) stay one row. */
 html[data-rhymes-lock="on"]:not(.kb) .rhyme-panel:not([hidden]) { box-sizing: border-box; height: 9rem; }
 html.kb.kb-tall[data-rhymes-lock="on"] .rhyme-panel:not([hidden]) { box-sizing: border-box; height: 4.7rem; }
+
+/* The first sentence of About stands on its own line (browser text only; the native apps replace this whole span). */
+.about-lead { display: block; margin-bottom: 0.5em; }
