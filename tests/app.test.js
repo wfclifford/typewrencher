@@ -1103,7 +1103,7 @@ test('Open .txt refuses non-text and oversized files', async () => {
 });
 test('Open button and editor drop are wired; Open is a plain accessible control', async () => {
   const html = read('index.html');
-  assert.match(html, /id="openBtn"[^>]*aria-label="Open a \.txt file"/); assert.match(html, /id="openFile" type="file" accept="\.txt,text\/plain" hidden/);
+  assert.match(html, /id="openBtn"[^>]*aria-label="Import a \.txt file"/); assert.match(html, /<span class="open-label">Import<\/span>/); assert.match(html, /id="openFile" type="file" accept="\.txt,text\/plain" hidden/);
   const b = boot(); let clicked = 0; b.nodes.openFile.click = () => clicked++; b.nodes.openBtn.click(); assert.equal(clicked, 1);
   let prevented = 0; b.nodes.ed.emit('drop', {dataTransfer: {files: [fileOf(Buffer.from('dropped'))]}, preventDefault: () => prevented++}); await tick(); await tick();
   assert.equal(prevented, 1); assert.equal(b.nodes.ed.value, 'dropped');
@@ -1466,7 +1466,7 @@ test('Done: the download button shows Done, the status line says "Done <file>.tx
   n.save.click(); b.flush(60);
   assert.equal(n.saveLabel.textContent, 'Done'); assert.equal(n.status.textContent, 'Done My Poem.txt');
   assert.equal(n.save.getAttribute('aria-label'), 'Done My Poem.txt');
-  b.flush(2500); assert.equal(n.saveLabel.textContent, '.txt'); assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt');
+  b.flush(2500); assert.equal(n.saveLabel.textContent, 'Export'); assert.equal(n.save.getAttribute('aria-label'), 'Export .txt');
   n.fname.value = ''; n.save.click(); b.flush(60); assert.equal(n.status.textContent, 'Done title.txt', 'the default name is reported too');
 });
 test('Done: the iPhone and iPad share sheet says Done too, and dismissing the sheet says nothing', async () => {
@@ -1877,8 +1877,8 @@ test('host: New works on an empty document too', () => {
 test('browser: the skull still erases, with its confirmation, and the .txt button keeps its label', () => {
   const b = boot(), n = b.nodes; n.ed.value = 'a poem'; n.ed.emit('input'); n.fname.value = 'Poem';
   assert.equal(n.clearBtn.getAttribute('aria-label'), 'Erase text and filename');
-  assert.match(read('index.html'), /<span id="saveLabel">\.txt<\/span>/); assert.equal(n.saveLabel.textContent, '', 'the page leaves the written .txt label alone');
-  assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt, not exported yet');
+  assert.match(read('index.html'), /<span id="saveLabel">Export<\/span><span class="save-ext" aria-hidden="true">\.txt<\/span>/); assert.equal(n.saveLabel.textContent, '', 'the page leaves the written label alone');
+  assert.equal(n.save.getAttribute('aria-label'), 'Export .txt, not exported yet');
   n.clearBtn.click(); assert.equal(n.clearBtn.classList.contains('armed'), true, 'first press asks'); assert.equal(n.ed.value, 'a poem');
   n.clearBtn.click(); assert.equal(n.ed.value, ''); assert.equal(n.fname.value, '');
 });
@@ -2380,7 +2380,14 @@ test('Export button on very narrow screens: idle label hidden under 360px, label
   n.save.click(); b.flush(60);
   assert.equal(n.save.classList.contains('flashing'), true, 'the label shows while Done flashes'); assert.equal(n.saveLabel.textContent, 'Done');
   b.flush(2500);
-  assert.equal(n.save.classList.contains('flashing'), false, 'and goes again'); assert.equal(n.saveLabel.textContent, '.txt');
+  assert.equal(n.save.classList.contains('flashing'), false, 'and goes again'); assert.equal(n.saveLabel.textContent, 'Export');
+});
+test('Import and Export .txt labels: words on the website, gone in the apps, short on phones, Import icon-only under 360px', () => {
+  const css = read('css/styles.css');
+  assert.match(css, /html\[data-host\] :is\(\.open-label, \.save-ext\), #save\.flashing \.save-ext \{ display: none; \}/, 'apps and the Done flash never show them');
+  assert.match(css, /@media \(max-width: 479px\) \{ \.save-ext \{ display: none; \} \}/, 'phones read "Export"');
+  assert.match(css, /@media \(max-width: 359px\) \{ \.open-label \{ display: none; \} \}/, 'Slide Over keeps the icon');
+  assert.match(read('index.html'), /id="fname"[^>]*placeholder="filename"/, 'the placeholder stays "filename"');
 });
 test('Export failure on very narrow screens shows in the Name row, not on the button; cleared after 2.5s; wider screens keep the button label', async () => {
   const css = read('css/styles.css'), html = read('index.html');
@@ -2513,11 +2520,11 @@ test('cue: a dot class and accessible name show while text is not exported, and 
   const b = bootWeb(), n = b.nodes;
   assert.equal(n.save.classList.contains('unsaved'), false);
   type(b, 'cat'); assert.equal(n.save.classList.contains('unsaved'), true);
-  assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt, not exported yet');
+  assert.equal(n.save.getAttribute('aria-label'), 'Export .txt, not exported yet');
   n.save.click(); assert.equal(n.save.classList.contains('unsaved'), false);
-  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt');
+  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Export .txt');
   type(b, 'cats'); assert.equal(n.save.classList.contains('unsaved'), true, 'a later edit shows it again');
-  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Export as .txt, not exported yet', 'the label reset keeps the cue');
+  b.flush(2500); assert.equal(n.save.getAttribute('aria-label'), 'Export .txt, not exported yet', 'the label reset keeps the cue');
   n.openFile.files = [{name: 'a.txt', size: 3, type: 'text/plain', arrayBuffer: () => Promise.resolve(new TextEncoder().encode('abc').buffer)}];
   n.openFile.emit('change'); await new Promise(r => setImmediate(r));
   assert.equal(n.ed.value, 'abc'); assert.equal(n.save.classList.contains('unsaved'), false, 'an opened file is already on disk');

@@ -221,6 +221,14 @@ html[data-files="sheet"] .files-list .file { min-height: var(--hit); }
 #save[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .open { display: inline-flex; align-items: center; justify-content: center; }
 .open svg { width: 1.05rem; height: 1.05rem; display: block; }
+/* Website only: the word "Import" beside its icon, and ".txt" after "Export". Both go in the apps (their labels come from menus and
+   panels), ".txt" also goes on phones and while "Done" flashes, and "Import" goes below 360px so the row fits. */
+.open { gap: 0.3rem; }
+.open-label { font-weight: 600; white-space: nowrap; }
+.save-ext { white-space: nowrap; }
+html[data-host] :is(.open-label, .save-ext), #save.flashing .save-ext { display: none; }
+@media (max-width: 479px) { .save-ext { display: none; } }
+@media (max-width: 359px) { .open-label { display: none; } }
 /* Each of Open and .txt carries two icons: arrows on the website, an open folder and a diskette in the
    Mac app (js/app.js sets data-host="mac" on the root there). */
 html:not([data-host="mac"]) .icon-app, html[data-host="mac"] .icon-web { display: none !important; }
