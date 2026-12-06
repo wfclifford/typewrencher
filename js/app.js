@@ -753,23 +753,26 @@
     filesChoose.addEventListener("click", function () { host.post({ type: "chooseFolder" }); });
   }
 
-  // Mac app only: the native side's messages (a failed save, a refused rename, ...) show on the notice
-  // line under the counts and are announced through the status region, instead of in an alert. A message
-  // clears after 12 seconds; a sticky one ({ sticky: true }, used while saving keeps failing) stays until
-  // the next message replaces it or notify("") clears it.
-  var hostNote = document.getElementById("hostNote"), noteTimer = null;
+  // Notices (the native side's messages in the apps: a failed save, a refused rename, ...; in a browser, the restored draft) show
+  // in a banner at the top of the page, with an info icon, and are announced through the status region instead of in an alert.
+  // A message clears after 12 seconds or when the person dismisses it; a sticky one ({ sticky: true }, used while saving keeps
+  // failing) stays until dismissed, replaced by the next message, or cleared by notify("").
+  var hostNote = document.getElementById("hostNote"), hostNoteText = document.getElementById("hostNoteText"), hostNoteClose = document.getElementById("hostNoteClose"), noteTimer = null;
+  function hideNote() { clearTimeout(noteTimer); hostNote.hidden = true; hostNoteText.textContent = ""; }
   function notify(message, options) {
     var text = String(message || "");
-    hostNote.textContent = text;
+    clearTimeout(noteTimer);
+    hostNoteText.textContent = text;
     hostNote.hidden = !text;
     if (text) say(text);
-    clearTimeout(noteTimer);
-    if (text && !(options && options.sticky)) {
-      noteTimer = setTimeout(function () { hostNote.hidden = true; hostNote.textContent = ""; }, 12000);
-    }
+    if (text && !(options && options.sticky)) noteTimer = setTimeout(hideNote, 12000);
   }
+  hostNoteClose.addEventListener("click", function (e) {
+    hideNote();
+    if (e && e.detail === 0) ed.focus(); // from the keyboard, back to the writing; a tap does not raise the on-screen keyboard
+  });
 
-  // Browser only: put back the draft kept from the last visit, and say so on the notice line (erasing with the skull discards it).
+  // Browser only: put back the draft kept from the last visit, and say so in the top banner (erasing with the skull discards it).
   var draftToggle = document.getElementById("draftToggle"), draftOpt = document.getElementById("draftOpt");
   if (!host) {
     draftOpt.hidden = false;

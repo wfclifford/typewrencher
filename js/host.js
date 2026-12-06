@@ -36,7 +36,7 @@
 //                                                  iPad app, which has none); left out or true, the buttons show (the Mac app)
 //                                                  chooseFolder is optional: true shows a "Choose folder" button at the bottom of
 //                                                  the drawer (the iPhone and iPad app); left out or false, no button (Mac, browsers)
-//     notify(message, { sticky })                  show a short message on the notice line (no alerts in the app);
+//     notify(message, { sticky })                  show a short message in the top banner, dismissible, timed (no alerts in the app);
 //                                                  it clears after 12 s, or stays if sticky until replaced;
 //                                                  notify('') clears it. The second argument is optional.
 //     exportNow()                                  do what the Export button does (File > Export)
