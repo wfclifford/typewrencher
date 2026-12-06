@@ -17,8 +17,8 @@
 'use strict';
 
 // BEGIN GENERATED
-const VERSION = 'c06dd71680';
-const CORE = ["index.html","css/styles.css?v=a8daffd7bf","js/startup.js?v=aa75dd7e95","js/license.js?v=874a19f480","js/version.js?v=b414934d3b","js/preferences.js?v=c188018524","js/syllables.js?v=676091b79e","js/rhymes.js?v=923679a75b","js/mirror.js?v=c48afb4ba6","js/rhymes-ui.js?v=2453d3dfd2","js/dictionary.js?v=96c3c5f5fe","js/host.js?v=aa37855211","js/editor.js?v=4c55868d9a","js/dialogs.js?v=6e6803ddbf","js/app.js?v=72130ab94b","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon.png"];
+const VERSION = '29e60ffbcf';
+const CORE = ["index.html","css/styles.css?v=45641a6e80","js/startup.js?v=aa75dd7e95","js/license.js?v=874a19f480","js/version.js?v=f0f77fcf1e","js/preferences.js?v=c188018524","js/syllables.js?v=676091b79e","js/rhymes.js?v=923679a75b","js/mirror.js?v=c48afb4ba6","js/rhymes-ui.js?v=2453d3dfd2","js/dictionary.js?v=96c3c5f5fe","js/host.js?v=aa37855211","js/editor.js?v=4c55868d9a","js/dialogs.js?v=6e6803ddbf","js/app.js?v=72130ab94b","manifest.webmanifest","icons/icon.svg","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon.png"];
 const OPTIONAL = ["data/cmudict.json","data/cmudict.counts.txt.gz","data/variable-words.txt","data/CMUdict-LICENSE.txt"];
 // END GENERATED
 
