@@ -1279,13 +1279,22 @@ html.kb.kb-tall[data-rhymes-lock="on"] .rhyme-panel:not([hidden]) { box-sizing: 
 
 /* Performance view (all platforms): only the text, scrollable and read-only, plus a corner button back to the editor.
    Every display option still applies. The counts column keeps its width, so lines wrap exactly as they do in the editor. */
-.perf-exit { gap: 0.35rem; padding: 0 0.7rem; }
+/* The button back to the editor floats in the top-right corner over the text: the same monitor icon as the Performance button,
+   a round translucent face, and a 44px tap area. The header gives up its row (display: contents) so the text uses the whole screen. */
+html[data-perf="on"] header { display: contents; }
+html[data-perf="on"] .perf-exit {
+  position: fixed; z-index: 20; top: calc(env(safe-area-inset-top, 0px) + 0.35rem); right: calc(env(safe-area-inset-right, 0px) + 0.35rem);
+  width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center;
+}
+html[data-perf="on"] .perf-exit::before { content: ""; position: absolute; inset: 0.3rem; border: 1px solid var(--edge); border-radius: 50%; background: var(--bg); }
+html[data-perf="on"] .perf-exit svg { position: relative; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html[data-perf="on"] header > :not(#perfExit), html[data-perf="on"] #stripBar, html[data-perf="on"] #rhymeDock,
 html[data-perf="on"] footer, html[data-perf="on"] .files-panel, html[data-perf="on"] #hostNote { display: none; }
 html[data-perf="on"] #counts, html[data-perf="on"] #hl { visibility: hidden; }
 html[data-perf="on"] #gutter { border-right-color: transparent; }
 html[data-perf="on"] #ed { caret-color: transparent; }
 html[data-perf="on"] .sheet:focus-within { outline: none; }
+html[data-perf="on"] .sheet { border-color: transparent; } /* nothing frames the text */
 
 /* Shown by js/startup.js only when a script did not load. */
 .load-fail { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--sheet); color: var(--ink); }

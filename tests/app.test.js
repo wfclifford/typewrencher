@@ -2395,6 +2395,15 @@ test('Export button on very narrow screens: idle label hidden under 360px, label
   b.flush(2500);
   assert.equal(n.save.classList.contains('flashing'), false, 'and goes again'); assert.equal(n.saveLabel.textContent, 'Export');
 });
+test('Performance view: the exit is a floating icon button (the Performance icon), the header row goes, the page border is transparent', () => {
+  const html = read('index.html'), css = read('css/styles.css');
+  const perf = html.match(/id="perfBtn"[^>]*>(<svg.*?<\/svg>)/s)[1], exit = html.match(/id="perfExit"[^>]*>(<svg.*?<\/svg>)<\/button>/s)[1];
+  assert.equal(exit, perf, 'same icon as the Performance button'); assert.doesNotMatch(html.match(/<button id="perfExit".*?<\/button>/s)[0], /<span>/, 'no word on it');
+  assert.match(html, /id="perfExit"[^>]*aria-label="Back to the editor" title="Back to the editor"/);
+  assert.match(css, /html\[data-perf="on"\] header \{ display: contents; \}/);
+  assert.match(css, /html\[data-perf="on"\] \.perf-exit \{\s*position: fixed;[^}]*width: 2\.75rem; height: 2\.75rem;/, 'fixed in the corner with a 44px tap area');
+  assert.match(css, /html\[data-perf="on"\] \.sheet \{ border-color: transparent; \}/);
+});
 test('Import and Export .txt labels: words on the website, gone in the apps, short on phones, Import icon-only under 360px', () => {
   const css = read('css/styles.css');
   assert.match(css, /html\[data-host\] :is\(\.open-label, \.save-ext\), #save\.flashing \.save-ext \{ display: none; \}/, 'apps and the Done flash never show them');
@@ -2585,7 +2594,7 @@ test('Performance view (web): the button leads the header; entering shows only t
   const html = read('index.html'), pos = s => html.indexOf(s);
   assert.ok(pos('id="perfBtn"') < pos('id="clearBtn"'), 'on the web the button sits left of the skull');
   assert.ok(pos('id="moreBtn"') < pos('id="perfExit"') && pos('id="perfExit"') < pos('</header>'), 'the exit button is in the header, in the corner');
-  assert.match(html, /<button id="perfExit"[^>]*aria-label="Back to the editor" hidden>/); assert.match(html, /<button id="perfBtn"[^>]*aria-label="Performance view"/);
+  assert.match(html, /<button id="perfExit"[^>]*aria-label="Back to the editor" title="Back to the editor" hidden>/); assert.match(html, /<button id="perfBtn"[^>]*aria-label="Performance view"/);
   const b = boot(), n = b.nodes, root = b.document.documentElement;
   assert.equal(n.clearBtn.movedAfter, undefined, 'the web order is not changed'); assert.ok(Object.hasOwn(n.perfExit.attrs, 'hidden'), 'the exit button starts hidden');
   n.ed.value = 'Roses are red'; n.ed.focus(); n.perfBtn.click();
