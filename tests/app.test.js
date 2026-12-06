@@ -1032,7 +1032,7 @@ test('About text is as written', () => {
   const paras = [...about.matchAll(/<p>([\s\S]*?)<\/p>/g)].map(m => m[1]);
   const plain = p => p.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&rsquo;/g, '\u2019').replace(/&plusmn;/g, '\u00b1');
   assert.deepEqual(paras.map(plain), [
-    'Typewrencher wrenches words.',
+    'Typewrencher™ wrenches words.',
     'Type, paste, or upload a text file. Each line shows its syllable count in the margin.',
     '~ = a word was estimated.\n\u00b1 = it has more than one common pronunciation.',
     'Anything in [square brackets] is ignored by the syllable counts, so you can label sections ([Verse 1], [Chorus]) or add notes without changing the totals.',
