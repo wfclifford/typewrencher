@@ -4,6 +4,27 @@ This file is how the planning chat and the coding session pass work to each othe
 
 How to use it: pull `main`, read the task below, do it on a branch, then fill in Results in the same branch and open a pull request. Do not merge it.
 
+## Recheck: Performance view and the header on the Mac (#88), `main` at 8045872
+
+Run by me on the Mac (macOS 27.2), Debug build from Xcode (PID 40190), site copy rebuilt with `node tools/build-site.js mac/Typewrencher/site` (the built app's `index.html` contains `perfBtn`). `node tests/app.test.js` passes (272) and `node tools/stamp.js --check` is current. All steps ran in a scratch folder `~/Developer/tw-check` (I switched to it from the owner's Lyrics folder before touching anything). No Swift code changed.
+
+**Setup note.** The first window I looked at was the installed `/Applications/Typewrencher.app`, not the Debug build: `activate` by name picked the installed app, and the Xcode build had exited. Its 480 pt header (no Performance button) therefore says nothing about the new site. I resized that app's window to 480×700, which it remembers; the owner quit it. Lesson: address the Debug build by pid, and make sure no other Typewrencher is running first.
+
+**Header order.** In the Mac app the Performance view button now sits right of the "+": files drawer, Open, +, Performance view, Name, Export, Settings. Earlier notes and checks assume the old order without the button.
+
+**1. Header at the minimum width.** Pass. At 480×700 pt the header is one row with all seven controls; the Name field shrank to about 125 pt and nothing wrapped or overlapped.
+
+**2. Performance view.**
+- Entering it with the files drawer open: the drawer closed; only the text and an "Editor" button remained (header, counts, Rhymes panel and footer hidden). Pass.
+- Escape: back to the editor, the drawer reopened, and the Performance button showed its focus outline. Pass.
+- The "Editor" button with the mouse: back to the editor with the caret in the text, drawer reopened. Pass.
+- Cmd-N while in it: left Performance view and started a new `untitled`; the drawer listed 4 files. Pass (I did not capture the page between entering and pressing Cmd-N, so I saw only the result).
+- A change from outside while in it (appended a line to the open file from the shell): the page left Performance view, showed the new line, and restored the header and drawer. This follows the code (`setDocument` calls `exitPerf()`), but it means an outside change (a sync tool, another app) takes the screen out of Performance view. **Decision for the owner:** keep that, or stay in Performance view and update the text.
+
+**Not run:** Cmd-O (Open) while in Performance view, other themes, VoiceOver, and the keyboard order through the new button.
+
+**Also seen.** Rhymes and Lock Rhymes height are now on by default (#84); `Reset to defaults` turns both on. Browsers-only changes (draft, unexported dot, leave-site prompt, "Export as" labels) do not appear in the Mac app.
+
 ## Recheck: no "Choose folder" button on the Mac after `setFiles` gained `chooseFolder` (#61, #62)
 
 Checked by the owner on the Mac (Debug build run from Xcode, site copy built from the iOS 2b branch's web files, Clean Build Folder first). I did not run the Mac app for this one; this is the owner's report, recorded as given. The Mac sends no `chooseFolder`, so its drawer should be unchanged.
