@@ -403,6 +403,10 @@
   });
   window.addEventListener("resize", function () { if (wrapOn) render(); });
   setWrap(load("syl-wrap") !== "off");
+  // Bracketed notes ([Chorus], [x2]) get a box in the mirror layer; the same matched pairs are left out of the counts.
+  var notesBox = document.getElementById("notesToggle");
+  function setNotes(on) { notesBox.checked = on; if (mirror) mirror.setNotes(on); }
+  notesBox.addEventListener("change", function () { store("syl-notes", notesBox.checked ? "on" : "off"); setNotes(notesBox.checked); say(notesBox.checked ? "Bracketed notes are marked." : "Bracketed notes are not marked."); });
   var widthBtns = document.querySelectorAll("[data-width-choice]");
   function setWidth(w) {
     if (w === "narrow" || w === "wide") root.setAttribute("data-width", w); else { w = "standard"; root.removeAttribute("data-width"); }
@@ -420,6 +424,7 @@
 
   // The mirror layer over the editor draws the rhymed-word mark and, in the retro tones, the block cursor.
   var mirror = (typeof AppMirror !== "undefined" && document.getElementById("hl")) ? AppMirror.create({ textarea: ed, el: document.getElementById("hl") }) : null;
+  setNotes(load("syl-notes") !== "off");
   var toneBtns = document.querySelectorAll("[data-tone-choice]");
   function setTone(t) {
     if (t === "warm" || t === "grey" || t === "terminal" || t === "amber" || t === "hc-bw" || t === "hc-yellow" || t === "eink") {
@@ -1218,7 +1223,7 @@
   document.getElementById('resetPrefs').addEventListener('click', () => {
     const d = AppPreferences.defaults;
     Object.keys(d).forEach(k => store(k, d[k]));
-    setWrap(d['syl-wrap'] !== 'off'); setWidth(d['syl-width']); setFont(d['syl-font']); setTheme(d['syl-theme']); setTone(d['syl-tone']);
+    setWrap(d['syl-wrap'] !== 'off'); setNotes(d['syl-notes'] !== 'off'); setWidth(d['syl-width']); setFont(d['syl-font']); setTheme(d['syl-theme']); setTone(d['syl-tone']);
     setSize(parseInt(d['syl-textsize'], 10));
     setCounts(d['syl-counts'] === 'on'); setTotals(d['syl-totals'] === 'on');
     useDictionary.checked = d['syl-cmudict-enabled'] !== 'off';

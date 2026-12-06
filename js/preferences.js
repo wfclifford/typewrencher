@@ -3,7 +3,7 @@
   'use strict';
   const defaults = Object.freeze({
     'syl-tone': 'terminal', 'syl-theme': 'dark', 'syl-font': 'mono',
-    'syl-textsize': '2', 'syl-wrap': 'on', 'syl-counts': 'off',
+    'syl-textsize': '2', 'syl-wrap': 'on', 'syl-notes': 'on', 'syl-counts': 'off',
     'syl-totals': 'off', 'syl-cmudict-enabled': 'on', 'syl-supplement': 'on', 'syl-rhymes': 'on',
     'syl-rhymes-open': 'on', 'syl-rhymes-type': 'perfect', 'syl-rhymes-include-rich': 'off',
     'syl-rhymes-lock': 'on', 'syl-width': 'standard',
@@ -18,7 +18,7 @@
     'syl-width': ['narrow', 'standard', 'wide'],
     'syl-textsize': ['0', '1', '2', '3', '4', '5', '6']
   };
-  for (const key of ['syl-wrap', 'syl-counts', 'syl-totals', 'syl-cmudict-enabled', 'syl-supplement', 'syl-rhymes', 'syl-rhymes-open', 'syl-rhymes-include-rich', 'syl-rhymes-lock', 'syl-files', 'syl-keepdraft']) {
+  for (const key of ['syl-wrap', 'syl-notes', 'syl-counts', 'syl-totals', 'syl-cmudict-enabled', 'syl-supplement', 'syl-rhymes', 'syl-rhymes-open', 'syl-rhymes-include-rich', 'syl-rhymes-lock', 'syl-files', 'syl-keepdraft']) {
     options[key] = ['on', 'off'];
   }
   globalThis.AppPreferences = {
