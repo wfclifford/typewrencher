@@ -492,6 +492,9 @@ final class EditorSession {
         guard launched, !store.isAppFolder, !ChosenFolder.isReachable(store.folder) else { return false }
         let lostName = store.folderLabel
         perform {
+            // Decided again here: the check above ran when the app came back to the foreground, and by now an earlier
+            // run of this (the app can come back more than once while file work is waiting) may have moved the app to its own folder.
+            guard !self.store.isAppFolder, !ChosenFolder.isReachable(self.store.folder) else { return }
             _ = await self.currentText()
             var kept: String?
             if let url = self.fileURL, self.text != self.savedText {

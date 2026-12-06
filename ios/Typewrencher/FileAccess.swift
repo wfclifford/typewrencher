@@ -58,11 +58,11 @@ nonisolated enum FileAccess {
     }
 
     // A new file with these contents under a free name in the folder: base.txt, base 2.txt, base 3.txt, ... A name that is
-    // taken (even by a file that appears while this runs) is skipped, never overwritten.
-    static func create(named base: String, contents: Data, in folder: URL) async throws -> URL {
+    // taken (even by a file that appears while this runs) is skipped, never overwritten. After `limit` taken names it gives
+    // up, so a provider that keeps answering "exists" cannot hold the write queue forever.
+    static func create(named base: String, contents: Data, in folder: URL, limit: Int = 1000) async throws -> URL {
         try await run(on: writeQueue) {
-            var number = 1
-            while true {
+            for number in 1...limit {
                 let url = folder.appendingPathComponent(number == 1 ? base + ".txt" : "\(base) \(number).txt")
                 let created: Bool = try coordinatedWrite(at: url, options: []) { writeURL in
                     do {
@@ -75,8 +75,8 @@ nonisolated enum FileAccess {
                     }
                 }
                 if created { return url }
-                number += 1
             }
+            throw CocoaError(.fileWriteFileExists)
         }
     }
 
