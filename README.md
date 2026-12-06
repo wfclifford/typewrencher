@@ -1,6 +1,6 @@
 # Typewrencher™
 
-**Typewrencher wrenches words.**
+**Typewrencher™ wrenches words.**
 
 Use it at **[typewrencher.app](https://typewrencher.app)**.
 
