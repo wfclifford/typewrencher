@@ -2590,6 +2590,38 @@ test('Performance view: new text leaves it (erase, Open, and the native side rep
   h.host().setDocument({name: 'Poem', text: 'one'}); assert.equal(hr.getAttribute('data-perf'), 'on', 'the same text keeps the view');
   h.host().setDocument({name: 'Other', text: 'two'}); assert.equal(hr.getAttribute('data-perf'), null, 'different text leaves the view'); assert.equal(m.ed.value, 'two'); assert.equal(m.ed.readOnly, false);
 });
+test('Performance view: a change another app made to the file is held until the person leaves (keepView), and the newest one wins', () => {
+  const h = bootHost(), n = h.nodes, root = h.document.documentElement;
+  h.host().setDocument({name: 'Poem', text: 'one'}); n.perfBtn.click();
+  const sent = h.types().length;
+  h.host().setDocument({name: 'Poem', text: 'two', keepView: true});
+  assert.equal(root.getAttribute('data-perf'), 'on', 'the view stays'); assert.equal(n.ed.value, 'one', 'the text on show does not change under the person'); assert.equal(n.ed.readOnly, true);
+  h.host().setDocument({name: 'Poem', text: 'three', keepView: true});
+  assert.equal(n.ed.value, 'one', 'a second change is held too');
+  n.perfExit.emit('click', {detail: 0});
+  assert.equal(root.getAttribute('data-perf'), null); assert.equal(n.ed.readOnly, false); assert.equal(n.ed.value, 'three', 'leaving shows the newest change');
+  h.flush(60); assert.match(n.status.textContent, /updated because the file was changed elsewhere/, 'and says why the text changed');
+  assert.equal(h.types().slice(sent).filter(t => t === 'textChanged').length, 0, 'showing it sends nothing back');
+  n.perfBtn.click(); n.perfExit.emit('click', {detail: 0}); h.flush(60);
+  assert.equal(n.ed.value, 'three', 'nothing is held a second time'); assert.match(n.status.textContent, /^Editor view\.$/);
+  // Not in the view: the change shows at once, as before.
+  h.host().setDocument({name: 'Poem', text: 'four', keepView: true}); assert.equal(n.ed.value, 'four');
+});
+test('Performance view: anything else the native side sets drops the held change; Escape shows it', () => {
+  const h = bootHost(), n = h.nodes, root = h.document.documentElement;
+  h.host().setDocument({name: 'Poem', text: 'one'}); n.perfBtn.click();
+  h.host().setDocument({name: 'Poem', text: 'held', keepView: true});
+  h.host().setDocument({name: 'Other', text: 'new file'});
+  assert.equal(root.getAttribute('data-perf'), null, 'another file leaves the view as before'); assert.equal(n.ed.value, 'new file');
+  n.perfBtn.click(); n.perfExit.emit('click', {detail: 0}); assert.equal(n.ed.value, 'new file', 'the held change was out of date and is gone');
+  h.host().setDocument({name: 'Poem', text: 'one'}); n.perfBtn.click();
+  h.host().setDocument({name: 'Poem', text: 'held', keepView: true});
+  h.host().setDocument({name: 'Poem', text: 'one'});   // the native side shows the same text again: newer than the held one
+  h.document.emit('keydown', {key: 'Escape', preventDefault() {}}); assert.equal(n.ed.value, 'one', 'a newer setDocument dropped the held change');
+  n.perfBtn.click(); h.host().setDocument({name: 'Poem', text: 'via escape', keepView: true});
+  h.document.emit('keydown', {key: 'Escape', preventDefault() {}}); assert.equal(n.ed.value, 'via escape', 'Escape shows the held change too');
+  assert.doesNotMatch(read('js/host.js'), /perf/i, 'the protocol note does not mention the view by name');
+});
 test('Performance view (apps): the button moves right of the +; a files drawer closes for it and comes back, without changing the remembered choice; no bridge message is added', () => {
   const h = bootHost(), n = h.nodes;
   assert.deepEqual(n.clearBtn.movedAfter, [n.perfBtn], 'right of the "+" in the apps');

@@ -26,7 +26,10 @@
 //                                                  (a short reason such as "no permission") that rejects the promise.
 //                                                  Trashing the open document switches to a new empty one first.
 //   native -> page, by calling window.TypewrencherHost (defined in js/app.js)
-//     setDocument({ text, name })                  show this text and name; sends neither textChanged nor rename back
+//     setDocument({ text, name, keepView })        show this text and name; sends neither textChanged nor rename back.
+//                                                  keepView: true (optional) says another app changed the file: while the page
+//                                                  shows the text read-only and full screen it holds the newest such change and
+//                                                  shows it when the person leaves that view; without it, new text leaves the view
 //     setFiles({ access, folder, path, current, files: [{ name, modified }], trash, chooseFolder })
 //                                                  the drawer's list; access is 'granted', 'needed' or 'none' (untitled);
 //                                                  trash is optional: false hides the rows' trash buttons (the iPhone and
