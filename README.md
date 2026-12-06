@@ -40,7 +40,7 @@ index.html              the app
 css/styles.css          all styles (tones, themes, sizes via CSS variables)
 js/
   app.js                UI wiring, counts, settings, export
-  counter.js            syllable counting and estimation
+  syllables.js          syllable counting and estimation
   dictionary.js         CMUdict loading and caching
   rhymes.js             rhyme index and lookup
   rhymes-ui.js          the Rhymes panel

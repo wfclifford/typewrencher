@@ -24,7 +24,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 
 const root = path.resolve(__dirname, '..');
-require(path.join(root, 'js/counter.js')); // defines globalThis.SyllableCounter
+require(path.join(root, 'js/syllables.js')); // defines globalThis.SyllableCounter
 const REPO = 'cmusphinx/cmudict';
 const MIN_ENTRIES = 100000; // same sanity floor as js/dictionary.js
 const SAMPLE = ['caramel', 'fire', 'hour', 'every', 'different', 'camera'];
