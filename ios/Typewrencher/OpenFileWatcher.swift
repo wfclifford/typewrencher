@@ -14,11 +14,11 @@ nonisolated final class OpenFileWatcher: NSObject, NSFilePresenter {
         return queue
     }()
 
-    private let somethingChanged: @Sendable () -> Void
+    private let somethingChanged: @Sendable (URL?) -> Void
 
     // `somethingChanged` is called on the presenter's own queue, for a change to the file's contents or details, for the file
-    // being moved or renamed, and for the file being deleted.
-    init(url: URL, somethingChanged: @escaping @Sendable () -> Void) {
+    // being moved or renamed (with the file's new address), and for the file being deleted (with none).
+    init(url: URL, somethingChanged: @escaping @Sendable (URL?) -> Void) {
         presentedItemURL = url
         self.somethingChanged = somethingChanged
         super.init()
@@ -27,14 +27,14 @@ nonisolated final class OpenFileWatcher: NSObject, NSFilePresenter {
     func start() { NSFileCoordinator.addFilePresenter(self) }
     func stop() { NSFileCoordinator.removeFilePresenter(self) }
 
-    func presentedItemDidChange() { somethingChanged() }
+    func presentedItemDidChange() { somethingChanged(nil) }
 
-    func presentedItemDidMove(to newURL: URL) { somethingChanged() }
+    func presentedItemDidMove(to newURL: URL) { somethingChanged(newURL) }
 
     // Called before another process deletes the file: it is still there now, so the answer is "go ahead" and the app looks
     // again a moment later, when it has gone.
     func accommodatePresentedItemDeletion(completionHandler: @escaping (Error?) -> Void) {
         completionHandler(nil)
-        somethingChanged()
+        somethingChanged(nil)
     }
 }

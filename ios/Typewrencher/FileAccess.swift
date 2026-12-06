@@ -49,6 +49,31 @@ nonisolated enum FileAccess {
         return listed ?? []
     }
 
+    // MARK: Finding a file again
+
+    // What identifies the file itself, whatever it is called (the same through a rename, new after a file is replaced).
+    static func identity(of url: URL) -> NSObjectProtocol? {
+        (try? url.resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier
+    }
+
+    // The .txt file in the folder that is the file with this identity, under whatever name it has now; nil if there is none.
+    // Only names are looked at, so nothing is downloaded.
+    static func textFile(withIdentifier identifier: NSObjectProtocol, in folder: URL) async -> URL? {
+        let found: URL?? = try? await run(on: readQueue) {
+            var coordinationError: NSError?
+            var match: URL?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: folder, options: [.withoutChanges, .immediatelyAvailableMetadataOnly], error: &coordinationError) { listURL in
+                guard let urls = try? FileManager.default.contentsOfDirectory(at: listURL, includingPropertiesForKeys: [.fileResourceIdentifierKey], options: [.skipsHiddenFiles]) else { return }
+                match = urls.first { url in
+                    url.pathExtension.lowercased() == "txt" && (identity(of: url).map { identifier.isEqual($0) } ?? false)
+                }
+            }
+            if let coordinationError { throw coordinationError }
+            return match
+        }
+        return found ?? nil
+    }
+
     // MARK: Writing
 
     // The text swapped into the file as a replacement (see TextFile.write for the atomic swap and its fallback). When it is
