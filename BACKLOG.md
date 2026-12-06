@@ -39,6 +39,9 @@ Personal working list for Typewrencher. This project does not take issues, pull 
 - **Lost-text protection (browsers only).** A draft kept in `localStorage` (on by default, a switch in Display Options) and restored with a note under the counts; a dot on the .txt button while text is not exported; the browser's own leave-site prompt while such text exists. Nothing runs in the Mac, iPhone or iPad apps. Checked in Chromium and in tests. Still to try: Safari on the Mac, Safari on iPhone and iPad (the prompt is expected to be skipped there, the draft is the safeguard), Firefox, and the native apps to confirm nothing changed. Note for the design principles: the leave-site prompt is the browser's dialog, not ours, and appears only when text would be lost.
 
 ## Done
+- Blocked script fix: uBlock Origin's filter `/js/counter.js?` (a web hit-counter rule) blocked the syllable counter, so the app never started and "Loading dictionary" spun. `js/counter.js` is now `js/syllables.js`, a test rejects script names that common blocklists match, and `js/startup.js` shows an inline notice (naming the missing files, with Reload) if any script fails to load. Confirmed fixed by the owner with uBlock Origin on.
+- Link previews for `typewrencher.app` (description, Open Graph tags, `icons/social-preview.png`, 1200x630): the Slack card looks right, confirmed by the owner.
+- Page title is now "Typewrencher™: A plain text editor for songwriters and poets." The Home Screen label and manifest name stay "Typewrencher".
 - Live site moved to the custom domain `typewrencher.app` (GitHub Pages, DNS at Namecheap, HTTPS enforced). The old `wfclifford.github.io/typewrencher/` address redirects to it. Browsers keep settings and drafts per address, so anything saved at the old address does not appear on the new one.
 - Export marker and removing counts on Open: exports with counts or totals start with `Typewrencher Export: <name>`, which shows in the saved file only. Opening one in a browser removes the marker line, summary and counts, so the editor shows the original text; the Mac app, and older exports without the marker, show a "Remove counts / Keep" bar instead. Tried in the web app by the owner and works. Not yet tried in Safari on iOS or the Mac app.
 - Keyboard-open Rhymes layout (header line plus one or two chip rows, switching at 420px visible height): tried by the owner on a real device and passes.
@@ -65,6 +68,7 @@ Personal working list for Typewrencher. This project does not take issues, pull 
 
 ## Notes
 
+- Name site files so blocklists do not match them: avoid `counter`, `stats`, `analytics`, `tracker`, `ads`, `beacon`, `pixel`, `metrics`, `telemetry`, `banner`, `popup` and `widget` as script names (a test enforces this).
 - Other color-tone ideas (Sepia, Typewriter, Night, Solarized, Nord, Gruvbox, pastel, Blueprint, Forest, punk) are documented only.
 - The native Apple app is tracked separately.
 - Installed copies keep the old icon and manifest until reinstalled.
