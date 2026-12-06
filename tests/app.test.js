@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const base = path.resolve(__dirname, '..');
 require('../js/preferences.js');
-require('../js/counter.js');
+require('../js/syllables.js');
 require('../js/editor.js');
 require('../js/host.js');
 require('../js/license.js');
@@ -832,7 +832,7 @@ test('every css/js reference in index.html carries a current content version (ru
 });
 test('stamp tool: an edited file is reported stale, restamping fixes only that file, and the check never writes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-'));
-  for (const f of ['index.html', 'css/styles.css', 'js/app.js', 'js/license.js', 'js/preferences.js', 'js/counter.js', 'js/rhymes.js', 'js/rhymes-ui.js', 'js/mirror.js', 'js/dictionary.js', 'js/host.js', 'js/version.js', 'js/editor.js', 'js/dialogs.js', 'tools/stamp.js']) {
+  for (const f of ['index.html', 'css/styles.css', 'js/app.js', 'js/license.js', 'js/preferences.js', 'js/syllables.js', 'js/rhymes.js', 'js/rhymes-ui.js', 'js/mirror.js', 'js/dictionary.js', 'js/host.js', 'js/version.js', 'js/editor.js', 'js/dialogs.js', 'tools/stamp.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, f)), {recursive: true}); fs.copyFileSync(path.join(base, f), path.join(dir, f));
   }
   await runStamp(dir); // this copy holds fewer files than the site, so its build id differs from the repository's
@@ -1625,7 +1625,7 @@ test('licensing: CC0 for our code and word list; CMUdict and wordfreq keep their
   assert.match(lic, /THIRD-PARTY MATERIAL IS NOT COVERED/); assert.match(lic, /Carnegie Mellon University/); assert.match(lic, /CC BY-SA 4\.0/);
   const NOTICE = 'Dedicated to the public domain under CC0 1.0 (see LICENSE).';
   for (const f of ['index.html', 'css/styles.css', 'sw.js', 'serve.js', 'tests/app.test.js', 'tools/cmudict.js', 'tools/stamp.js', 'tools/wordfreq.js', 'data/variable-words.txt',
-    ...['app', 'counter', 'dialogs', 'dictionary', 'editor', 'preferences', 'rhymes', 'rhymes-ui', 'mirror'].map(n => 'js/' + n + '.js')]) assert.ok(read(f).slice(0, 900).includes(NOTICE), f + ' carries the CC0 notice');
+    ...['app', 'syllables', 'dialogs', 'dictionary', 'editor', 'preferences', 'rhymes', 'rhymes-ui', 'mirror'].map(n => 'js/' + n + '.js')]) assert.ok(read(f).slice(0, 900).includes(NOTICE), f + ' carries the CC0 notice');
   // Third-party files are never relabelled as CC0 and keep their notices.
   assert.equal(read('js/license.js').includes('CC0'), false); assert.match(read('js/license.js'), /Carnegie Mellon University/);
   assert.equal(read('data/wordfreq-en.txt').slice(0, 800).includes('CC0'), false);
@@ -2624,4 +2624,11 @@ test('link previews: description and Open Graph tags are present, absolute, and 
   assert.equal(png.subarray(1, 4).toString(), 'PNG'); assert.equal(png.readUInt32BE(16), Number(tag('property', 'og:image:width'))); assert.equal(png.readUInt32BE(20), Number(tag('property', 'og:image:height')));
   assert.ok(png.length < 600 * 1024, 'small enough for every app that fetches previews');
   assert.ok(require('../tools/build-site.js').SITE_FILES.includes('icons'), 'the image ships with the site');
+});
+
+test('script names avoid the file names that common ad and tracker blocklists match (counter.js was blocked by uBlock Origin)', () => {
+  const names = [...read('index.html').matchAll(/<script[^>]*\ssrc="js\/([^"?]+)/g)].map(m => m[1]);
+  assert.ok(names.length >= 10 && names.includes('syllables.js'));
+  for (const name of names) assert.doesNotMatch(name, /^(counter|stats?|analytics|tracker?|tracking|ads?|adverts?|beacon|pixel|metrics|telemetry|banner|popup|widget)\.js$/, name + ' is a name blocklists commonly match');
+  assert.equal(fs.existsSync(path.join(__dirname, '..', 'js', 'counter.js')), false);
 });
