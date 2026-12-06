@@ -2612,3 +2612,16 @@ test('Performance view: the screen is kept awake while it is on, where the brows
   const plain = boot(), p = plain.nodes; p.perfBtn.click(); p.perfExit.emit('click', {detail: 0}); // no wake lock support: nothing throws
   const denied = boot({}, false, {globals: {navigator: {wakeLock: {request: () => Promise.reject(new Error('no'))}}}}); denied.nodes.perfBtn.click(); await tick();
 });
+
+test('link previews: description and Open Graph tags are present, absolute, and point at a real 1200x630 image', () => {
+  const html = read('index.html'), tag = (attr, key) => (html.match(new RegExp('<meta ' + attr + '="' + key + '" content="([^"]*)"')) || [])[1];
+  assert.match(tag('name', 'description'), /plain text editor for songwriters and poets/);
+  assert.equal(tag('property', 'og:title'), html.match(/<title>([^<]*)<\/title>/)[1], 'the preview title matches the page title');
+  assert.equal(tag('property', 'og:type'), 'website'); assert.equal(tag('property', 'og:url'), 'https://typewrencher.app/');
+  assert.equal(tag('property', 'og:description'), tag('name', 'description')); assert.equal(tag('name', 'twitter:card'), 'summary_large_image');
+  assert.match(tag('property', 'og:image'), /^https:\/\/typewrencher\.app\/icons\/social-preview\.png$/); assert.match(tag('property', 'og:image:alt'), /\S/);
+  const png = fs.readFileSync(path.join(__dirname, '..', 'icons', 'social-preview.png'));
+  assert.equal(png.subarray(1, 4).toString(), 'PNG'); assert.equal(png.readUInt32BE(16), Number(tag('property', 'og:image:width'))); assert.equal(png.readUInt32BE(20), Number(tag('property', 'og:image:height')));
+  assert.ok(png.length < 600 * 1024, 'small enough for every app that fetches previews');
+  assert.ok(require('../tools/build-site.js').SITE_FILES.includes('icons'), 'the image ships with the site');
+});
