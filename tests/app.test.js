@@ -35,6 +35,8 @@ function boot(saved = {}, native = true, opts = {}) {
     addEventListener(k, f) { (this.events[k] ??= []).push(f); }
     emit(k, event = {}) { for (const f of this.events[k] || []) f({target: this, ...event}); }
     click() { this.emit('click'); }
+    after(node) { (this.movedAfter ??= []).push(node); } // the page moves a button behind this one
+    blur() { if (active === this) active = null; }
     before(node) { (this.movedBefore ??= []).push(node); } // the page moves a button in front of this one
     focus() { active = this; }
     select() {}
@@ -57,7 +59,8 @@ function boot(saved = {}, native = true, opts = {}) {
       const attr = /^\[([^\]]+)\]$/.exec(selector)?.[1];
       return elements.filter(e => Object.hasOwn(e.attrs, attr));
     },
-    addEventListener() {}, createElement: tag => new Element(tag),
+    listeners: {}, addEventListener(k, f) { (this.listeners[k] ??= []).push(f); }, emit(k, event = {}) { for (const f of this.listeners[k] || []) f(event); },
+    createElement: tag => new Element(tag),
     createDocumentFragment: () => new Element('fragment'), execCommand: () => false,
     get activeElement() { return active; }
   };
@@ -2541,4 +2544,71 @@ test('Draft setting: switch and hint share one stacked cell so the hint is not s
   const html = read('index.html'), at = html.indexOf('id="draftOpt"'), block = html.slice(at, html.indexOf('</details>', at));
   assert.match(block, /<div class="opt-stack">\s*<label class="switch"><input id="draftToggle"[\s\S]*<p class="opt-hint" id="draftHint">[\s\S]*<\/p>\s*<\/div>/);
   assert.ok(html.indexOf('id="exportTotals"') < at && at < html.indexOf('id="advancedAcc"') && at > html.indexOf('id="exportAcc"'), 'Draft sits in Export Options');
+});
+
+// ---- Performance view
+const keyEsc = () => ({key: 'Escape', prevented: false, preventDefault() { this.prevented = true; }});
+test('Performance view (web): the button leads the header; entering shows only the text, read-only; the corner button and Escape return', () => {
+  const html = read('index.html'), pos = s => html.indexOf(s);
+  assert.ok(pos('id="perfBtn"') < pos('id="clearBtn"'), 'on the web the button sits left of the skull');
+  assert.ok(pos('id="moreBtn"') < pos('id="perfExit"') && pos('id="perfExit"') < pos('</header>'), 'the exit button is in the header, in the corner');
+  assert.match(html, /<button id="perfExit"[^>]*aria-label="Back to the editor" hidden>/); assert.match(html, /<button id="perfBtn"[^>]*aria-label="Performance view"/);
+  const b = boot(), n = b.nodes, root = b.document.documentElement;
+  assert.equal(n.clearBtn.movedAfter, undefined, 'the web order is not changed'); assert.ok(Object.hasOwn(n.perfExit.attrs, 'hidden'), 'the exit button starts hidden');
+  n.ed.value = 'Roses are red'; n.ed.focus(); n.perfBtn.click();
+  assert.equal(root.getAttribute('data-perf'), 'on'); assert.equal(n.ed.readOnly, true); assert.equal(n.perfExit.hidden, false);
+  assert.equal(b.active, n.perfExit, 'focus moves to the exit button, so no keyboard shows on a phone'); b.flush(60); assert.match(n.status.textContent, /^Performance view\./);
+  assert.equal(n.ed.value, 'Roses are red', 'the text is untouched');
+  n.perfExit.emit('click', {detail: 0});
+  assert.equal(root.getAttribute('data-perf'), null); assert.equal(n.ed.readOnly, false); assert.equal(n.perfExit.hidden, true); assert.equal(b.active, n.perfBtn, 'a keyboard user lands back on the button');
+  n.perfBtn.click(); n.perfExit.emit('click', {detail: 1}); assert.equal(b.active, n.ed, 'a click puts the caret back in the text');
+  n.perfBtn.click(); const esc = keyEsc(); b.document.emit('keydown', esc);
+  assert.equal(esc.prevented, true); assert.equal(root.getAttribute('data-perf'), null); assert.equal(b.active, n.perfBtn);
+  const idle = keyEsc(); b.document.emit('keydown', idle); assert.equal(idle.prevented, false, 'Escape does nothing in the editor');
+});
+test('Performance view: display options carry over untouched, and the CSS hides the counts, rhymes, header and files but keeps the layout', () => {
+  const b = boot({'syl-tone': 'amber', 'syl-font': 'serif', 'syl-textsize': '4', 'syl-theme': 'light'}), n = b.nodes, root = b.document.documentElement;
+  const before = ['data-tone', 'data-font', 'data-theme'].map(k => root.getAttribute(k)), scale = root.style['--scale'];
+  n.perfBtn.click();
+  assert.deepEqual(['data-tone', 'data-font', 'data-theme'].map(k => root.getAttribute(k)), before); assert.equal(root.style['--scale'], scale);
+  assert.equal(Object.keys(b.saved).some(k => /perf/i.test(k)), false, 'the view is never remembered: a reload opens the editor');
+  const css = read('css/styles.css');
+  assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\), html\[data-perf="on"\] #stripBar, html\[data-perf="on"\] #rhymeDock,\s*html\[data-perf="on"\] footer, html\[data-perf="on"\] \.files-panel \{ display: none; \}/);
+  assert.match(css, /html\[data-perf="on"\] #counts, html\[data-perf="on"\] #hl \{ visibility: hidden; \}/, 'hidden, not removed: lines wrap as in the editor');
+  assert.doesNotMatch(css, /html\[data-perf="on"\] #gutter \{[^}]*display: none/);
+});
+test('Performance view: new text leaves it (erase, Open, and the native side replacing the text)', async () => {
+  const b = boot(), n = b.nodes, root = b.document.documentElement;
+  n.ed.value = 'one'; n.perfBtn.click(); n.clearBtn.click(); n.clearBtn.click();
+  assert.equal(root.getAttribute('data-perf'), null, 'erasing leaves the view'); assert.equal(n.ed.readOnly, false);
+  n.perfBtn.click();
+  n.openFile.files = [{name: 'a.txt', size: 3, type: 'text/plain', arrayBuffer: () => Promise.resolve(new TextEncoder().encode('abc').buffer)}];
+  n.openFile.emit('change'); await new Promise(r => setImmediate(r));
+  assert.equal(root.getAttribute('data-perf'), null, 'opening a file leaves the view'); assert.equal(n.ed.value, 'abc');
+  const h = bootHost(), m = h.nodes, hr = h.document.documentElement;
+  h.host().setDocument({name: 'Poem', text: 'one'}); m.perfBtn.click(); assert.equal(hr.getAttribute('data-perf'), 'on');
+  h.host().setDocument({name: 'Poem', text: 'one'}); assert.equal(hr.getAttribute('data-perf'), 'on', 'the same text keeps the view');
+  h.host().setDocument({name: 'Other', text: 'two'}); assert.equal(hr.getAttribute('data-perf'), null, 'different text leaves the view'); assert.equal(m.ed.value, 'two'); assert.equal(m.ed.readOnly, false);
+});
+test('Performance view (apps): the button moves right of the +; a files drawer closes for it and comes back, without changing the remembered choice; no bridge message is added', () => {
+  const h = bootHost(), n = h.nodes;
+  assert.deepEqual(n.clearBtn.movedAfter, [n.perfBtn], 'right of the "+" in the apps');
+  n.filesBtn.click(); assert.equal(n.filesPanel.hidden, false); const kept = h.saved['syl-files'], sent = h.types().length;
+  n.perfBtn.click(); assert.equal(n.filesPanel.hidden, true, 'the drawer would cover the text');
+  n.perfExit.emit('click', {detail: 0}); assert.equal(n.filesPanel.hidden, false, 'and it returns on exit'); assert.equal(h.saved['syl-files'], kept);
+  assert.deepEqual([...new Set(h.types().slice(sent))], ['files'], 'only the existing files message is posted');
+  assert.match(read('js/host.js'), /protocol/); assert.doesNotMatch(read('js/host.js'), /perf/i);
+});
+test('Performance view: the screen is kept awake while it is on, where the browser allows it', async () => {
+  const log = {requests: 0, released: 0, locks: []};
+  const wakeLock = {request: () => { log.requests++; const lock = {fire: null, release() { log.released++; return Promise.resolve(); }, addEventListener(k, f) { if (k === 'release') lock.fire = f; }}; log.locks.push(lock); return Promise.resolve(lock); }};
+  const b = boot({}, false, {globals: {navigator: {wakeLock}}}), n = b.nodes; b.document.visibilityState = 'visible';
+  const tick = () => new Promise(r => setImmediate(r));
+  n.perfBtn.click(); await tick(); assert.equal(log.requests, 1);
+  b.document.emit('visibilitychange'); await tick(); assert.equal(log.requests, 1, 'already held: no second request');
+  log.locks[0].fire(); b.document.emit('visibilitychange'); await tick(); assert.equal(log.requests, 2, 'taken back when the system released it and the page is visible again');
+  n.perfExit.emit('click', {detail: 0}); await tick(); assert.equal(log.released, 1, 'released on exit');
+  n.perfBtn.click(); n.perfExit.emit('click', {detail: 0}); await tick(); assert.equal(log.released >= 2, true, 'a lock that arrives after leaving is released at once');
+  const plain = boot(), p = plain.nodes; p.perfBtn.click(); p.perfExit.emit('click', {detail: 0}); // no wake lock support: nothing throws
+  const denied = boot({}, false, {globals: {navigator: {wakeLock: {request: () => Promise.reject(new Error('no'))}}}}); denied.nodes.perfBtn.click(); await tick();
 });
