@@ -40,6 +40,7 @@ index.html              the app
 css/styles.css          all styles (tones, themes, sizes via CSS variables)
 js/
   app.js                UI wiring, counts, settings, export
+  startup.js            shows a notice if a script did not load
   syllables.js          syllable counting and estimation
   dictionary.js         CMUdict loading and caching
   rhymes.js             rhyme index and lookup

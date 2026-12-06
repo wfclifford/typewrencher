@@ -1272,3 +1272,7 @@ html[data-perf="on"] #counts, html[data-perf="on"] #hl { visibility: hidden; }
 html[data-perf="on"] #gutter { border-right-color: transparent; }
 html[data-perf="on"] #ed { caret-color: transparent; }
 html[data-perf="on"] .sheet:focus-within { outline: none; }
+
+/* Shown by js/startup.js only when a script did not load. */
+.load-fail { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.8rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--sheet); color: var(--ink); }
+.load-fail p { margin: 0; flex: 1; }

@@ -832,7 +832,7 @@ test('every css/js reference in index.html carries a current content version (ru
 });
 test('stamp tool: an edited file is reported stale, restamping fixes only that file, and the check never writes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-'));
-  for (const f of ['index.html', 'css/styles.css', 'js/app.js', 'js/license.js', 'js/preferences.js', 'js/syllables.js', 'js/rhymes.js', 'js/rhymes-ui.js', 'js/mirror.js', 'js/dictionary.js', 'js/host.js', 'js/version.js', 'js/editor.js', 'js/dialogs.js', 'tools/stamp.js']) {
+  for (const f of ['index.html', 'css/styles.css', 'js/app.js', 'js/startup.js', 'js/license.js', 'js/preferences.js', 'js/syllables.js', 'js/rhymes.js', 'js/rhymes-ui.js', 'js/mirror.js', 'js/dictionary.js', 'js/host.js', 'js/version.js', 'js/editor.js', 'js/dialogs.js', 'tools/stamp.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, f)), {recursive: true}); fs.copyFileSync(path.join(base, f), path.join(dir, f));
   }
   await runStamp(dir); // this copy holds fewer files than the site, so its build id differs from the repository's
@@ -841,7 +841,7 @@ test('stamp tool: an edited file is reported stale, restamping fixes only that f
   fs.appendFileSync(path.join(dir, 'js/app.js'), '\n// edit\n');
   const stale = await runStamp(dir, '--check'); assert.equal(stale.code, 1); assert.match(stale.stderr, /js\/app\.js/); assert.doesNotMatch(stale.stderr, /counter\.js/);
   assert.equal(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), before, 'check does not write');
-  assert.match((await runStamp(dir)).stdout, /Updated 2 of 13 references: js\/version\.js, js\/app\.js/, 'app.js, and version.js because the build id changed');
+  assert.match((await runStamp(dir)).stdout, /Updated 2 of 14 references: js\/version\.js, js\/app\.js/, 'app.js, and version.js because the build id changed');
   const after = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   assert.notEqual(after, before); assert.equal((await runStamp(dir, '--check')).code, 0);
   assert.equal(after.replace(/js\/app\.js\?v=[a-f0-9]+/, '').length, before.replace(/js\/app\.js\?v=[a-f0-9]+/, '').length, 'only app.js changed');
@@ -1625,7 +1625,7 @@ test('licensing: CC0 for our code and word list; CMUdict and wordfreq keep their
   assert.match(lic, /THIRD-PARTY MATERIAL IS NOT COVERED/); assert.match(lic, /Carnegie Mellon University/); assert.match(lic, /CC BY-SA 4\.0/);
   const NOTICE = 'Dedicated to the public domain under CC0 1.0 (see LICENSE).';
   for (const f of ['index.html', 'css/styles.css', 'sw.js', 'serve.js', 'tests/app.test.js', 'tools/cmudict.js', 'tools/stamp.js', 'tools/wordfreq.js', 'data/variable-words.txt',
-    ...['app', 'syllables', 'dialogs', 'dictionary', 'editor', 'preferences', 'rhymes', 'rhymes-ui', 'mirror'].map(n => 'js/' + n + '.js')]) assert.ok(read(f).slice(0, 900).includes(NOTICE), f + ' carries the CC0 notice');
+    ...['app', 'startup', 'syllables', 'dialogs', 'dictionary', 'editor', 'preferences', 'rhymes', 'rhymes-ui', 'mirror'].map(n => 'js/' + n + '.js')]) assert.ok(read(f).slice(0, 900).includes(NOTICE), f + ' carries the CC0 notice');
   // Third-party files are never relabelled as CC0 and keep their notices.
   assert.equal(read('js/license.js').includes('CC0'), false); assert.match(read('js/license.js'), /Carnegie Mellon University/);
   assert.equal(read('data/wordfreq-en.txt').slice(0, 800).includes('CC0'), false);
@@ -2631,4 +2631,38 @@ test('script names avoid the file names that common ad and tracker blocklists ma
   assert.ok(names.length >= 10 && names.includes('syllables.js'));
   for (const name of names) assert.doesNotMatch(name, /^(counter|stats?|analytics|tracker?|tracking|ads?|adverts?|beacon|pixel|metrics|telemetry|banner|popup|widget)\.js$/, name + ' is a name blocklists commonly match');
   assert.equal(fs.existsSync(path.join(__dirname, '..', 'js', 'counter.js')), false);
+});
+
+// ---- startup notice (js/startup.js)
+function bootStartup({globals = {}, ready = false, state = 'loading'} = {}) {
+  const attrs = ready ? {'data-ready': '1'} : {}, box = {hidden: true}, msg = {textContent: ''}, reload = {on: {}, addEventListener(k, f) { this.on[k] = f; }}, loads = [];
+  let reloaded = 0;
+  const context = {globalThis: undefined, window: {addEventListener(k, f) { loads.push([k, f]); }}, location: {reload() { reloaded++; }},
+    document: {readyState: state, documentElement: {getAttribute: k => attrs[k] ?? null}, getElementById: id => ({loadFail: box, loadFailMsg: msg, loadFailReload: reload})[id]}};
+  context.globalThis = context; Object.assign(context, globals);
+  vm.createContext(context); vm.runInContext(read('js/startup.js'), context);
+  return {box, msg, reload, loads, get reloaded() { return reloaded; }, run: () => { for (const [k, f] of loads) if (k === 'load') f(); }};
+}
+const allGlobals = {CMU_LICENSE: 1, AppVersion: 1, AppPreferences: 1, SyllableCounter: 1, Rhymes: 1, AppMirror: 1, RhymePanel: 1, CMUDictionary: 1, AppHost: 1, AppEditor: 1, AppDialogs: 1};
+test('startup notice: stays hidden when everything loaded and app.js finished', () => {
+  const s = bootStartup({globals: allGlobals, ready: true}); assert.equal(s.loads.length, 1, 'waits for the page to finish loading'); s.run();
+  assert.equal(s.box.hidden, true); assert.equal(s.msg.textContent, '');
+  const late = bootStartup({globals: allGlobals, ready: true, state: 'complete'}); assert.equal(late.box.hidden, true);
+});
+test('startup notice: names the blocked script(s) and offers Reload', () => {
+  const globals = {...allGlobals}; delete globals.SyllableCounter; delete globals.Rhymes;
+  const s = bootStartup({globals}); s.run();
+  assert.equal(s.box.hidden, false); assert.match(s.msg.textContent, /didn't finish loading/); assert.match(s.msg.textContent, /Missing: js\/syllables\.js, js\/rhymes\.js\./);
+  assert.doesNotMatch(s.msg.textContent, /app\.js|editor\.js/, 'only what is missing is named'); assert.match(s.msg.textContent, /content blocker/);
+  assert.equal(s.reloaded, 0); s.reload.on.click(); assert.equal(s.reloaded, 1);
+});
+test('startup notice: with every library present but app.js not finished, it names app.js; a page that already finished loading is checked at once', () => {
+  const s = bootStartup({globals: allGlobals, state: 'complete'}); assert.equal(s.box.hidden, false); assert.match(s.msg.textContent, /Missing: js\/app\.js\./);
+});
+test('startup notice: markup is in the page, starts hidden, the script loads first, and app.js sets the ready flag at its end', () => {
+  const html = read('index.html');
+  assert.match(html, /<div id="loadFail" class="load-fail" role="alert" hidden>\s*<p id="loadFailMsg"><\/p>\s*<button id="loadFailReload" type="button" class="tog">Reload<\/button>/);
+  assert.ok(html.indexOf('js/startup.js') < html.indexOf('js/license.js'));
+  const app = read('js/app.js'); assert.ok(app.indexOf('root.setAttribute("data-ready", "1")') > app.indexOf('loadDictionary(); } else showDictionaryState();'));
+  const b = boot(); assert.equal(b.document.documentElement.getAttribute('data-ready'), '1', 'the page reaches the end of app.js in the test harness');
 });

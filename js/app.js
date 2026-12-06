@@ -1264,6 +1264,7 @@
     AppDialogs.drawer.open();
   }
   if (useDictionary.checked) { if (!welcomed) welcomeBegin(); loadDictionary(); } else showDictionaryState();
+  root.setAttribute("data-ready", "1"); // js/startup.js shows its notice if this was never reached
   // Offline support: the worker saves the app's files so it opens with no connection after one visit.
   if (!host && typeof navigator !== 'undefined' && navigator.serviceWorker && typeof location !== 'undefined' &&
       (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
