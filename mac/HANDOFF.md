@@ -4,6 +4,24 @@ This file is how the planning chat and the coding session pass work to each othe
 
 How to use it: pull `main`, read the task below, do it on a branch, then fill in Results in the same branch and open a pull request. Do not merge it.
 
+## Recheck: the top banner, Performance view and `keepView` on the Mac (#101 to #104), `main` at 8d71c48
+
+Run by me on the Mac (macOS 27.2), Debug build from Xcode (PID 72437), site copy rebuilt with `node tools/build-site.js mac/Typewrencher/site` (the built app has `startup.js` and `syllables.js`). `node tests/app.test.js` passes (283) and `node tools/stamp.js --check` is current. All steps ran in the scratch folder `~/Developer/tw-check`. The Debug app first reopened the owner's real "No Kings" file from the Lyrics folder (saved state is shared with the installed app); I switched it to the scratch file before doing anything else. No Swift code changed.
+
+**Page loads.** With `js/startup.js` added and `counter.js` renamed to `syllables.js`, the page loaded: "CMUdict ready" and no "didn't finish loading" notice. Header order unchanged: files drawer, Open, +, Performance view, Name, Export, Settings.
+
+**Banner (#101).** Pass. A refused rename (to the taken name "Sonnet") showed "A file named Sonnet already exists." in a banner at the top with an info icon and a dismiss button; the name field went back to "Poem". The banner pushes the header and editor down while it shows, and it was gone in a capture at 14 s. The dismiss button: **inconclusive** (I clicked it but did not capture the banner first).
+
+**Performance view (#103, #104).** Pass. Text only, a round floating icon button in the top right corner, no page border, no count gutter.
+
+**Header at 480 pt.** Pass: one row with all seven controls. At that width the files drawer floats over the text (existing behavior).
+
+**`keepView` (new in `js/host.js`): the Mac does not send it.** The page holds an outside change during Performance view only when `setDocument` carries `keepView: true`. `ios/Typewrencher/EditorSession.swift` sends it; there is no `keepView` anywhere in `mac/`. Observed: with the Mac in Performance view, a line appended to the open file from the shell pulled the page out of Performance view and showed the new text. So the Mac and iOS apps now behave differently. The owner earlier said to leave Performance view as built, but that was before the iOS `keepView` change. **Decision for the owner:** have the Mac send `keepView` for outside reloads too (a small change in the Mac's `EditorSession.swift`), or leave the Mac as it is.
+
+**Not run:** the banner's 12 s timing to the second, the banner with a sticky notice, the dismiss button (above), other themes, VoiceOver, Cmd-O in Performance view.
+
+**Mistakes in this run (no effect on the repo).** The first window I looked at was the installed app, not the Debug build; synthetic keystrokes once went into Xcode's chat box instead of Typewrencher (a stray "Sonnet" message); and an early rename typed into the Name field dropped its first letter, so the scratch `Poem.txt` was briefly `onnet.txt` (renamed back).
+
 ## Recheck: Performance view and the header on the Mac (#88), `main` at 8045872
 
 Run by me on the Mac (macOS 27.2), Debug build from Xcode (PID 40190), site copy rebuilt with `node tools/build-site.js mac/Typewrencher/site` (the built app's `index.html` contains `perfBtn`). `node tests/app.test.js` passes (272) and `node tools/stamp.js --check` is current. All steps ran in a scratch folder `~/Developer/tw-check` (I switched to it from the owner's Lyrics folder before touching anything). No Swift code changed.
