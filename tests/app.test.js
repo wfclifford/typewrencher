@@ -2772,3 +2772,94 @@ test('startup notice: markup is in the page, starts hidden, the script loads fir
   const app = read('js/app.js'); assert.ok(app.indexOf('root.setAttribute("data-ready", "1")') > app.indexOf('loadDictionary(); } else showDictionaryState();'));
   const b = boot(); assert.equal(b.document.documentElement.getAttribute('data-ready'), '1', 'the page reaches the end of app.js in the test harness');
 });
+
+// ---- Tab key (Settings > Display Options > Tab key, Tab width)
+function tabBoot(mode, width, saved = {}) {
+  saved['syl-tab'] = mode; if (width) saved['syl-tabwidth'] = String(width);
+  const b = boot(saved, true, {globals: {Event: class { constructor(type) { this.type = type; } }}}), ed = b.nodes.ed; // the test page has no Event class; browsers do
+  b.inputs = 0; ed.addEventListener('input', () => b.inputs++);
+  Object.assign(ed, {selectionStart: 0, selectionEnd: 0, setSelectionRange(a, c) { ed.selectionStart = a; ed.selectionEnd = c; }, dispatchEvent(e) { ed.emit(e.type); }});
+  return b;
+}
+const press = (b, key, o = {}) => { const r = {prevented: false}; b.nodes.ed.emit('keydown', {key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, preventDefault: () => { r.prevented = true; }, ...o}); return r; };
+const put = (b, text, a, c = a) => { b.nodes.ed.value = text; b.nodes.ed.setSelectionRange(a, c); };
+const sel = b => [b.nodes.ed.selectionStart, b.nodes.ed.selectionEnd];
+
+test('Tab key: it moves on by default, and bad saved values fall back to the defaults', () => {
+  const b = tabBoot('focus'); put(b, 'ab', 1);
+  const r = press(b, 'Tab'); assert.equal(r.prevented, false, 'the browser moves focus'); assert.equal(b.nodes.ed.value, 'ab');
+  const modes = id => b.document.querySelectorAll('[data-tab-choice]').map(x => x.getAttribute('aria-pressed') + ':' + x.getAttribute('data-tab-choice')).join(' ');
+  assert.equal(modes(), 'true:focus false:tab false:spaces'); assert.equal(b.document.documentElement.style['--tab'], '4');
+  const bad = tabBoot('sideways', 12); assert.equal(bad.document.documentElement.style['--tab'], '4', 'a width outside 1 to 8 is ignored'); put(bad, 'ab', 1); assert.equal(press(bad, 'Tab').prevented, false, 'an unknown mode is "moves on"');
+});
+test('Tab key: Tab types a tab character at the caret, or as many spaces as the tab width', () => {
+  const t = tabBoot('tab'); put(t, 'ab', 1);
+  assert.equal(press(t, 'Tab').prevented, true); assert.equal(t.nodes.ed.value, 'a\tb'); assert.deepEqual(sel(t), [2, 2]); assert.equal(t.inputs, 1, 'the app is told, as for typing');
+  const s = tabBoot('spaces', 3); put(s, 'ab', 1); press(s, 'Tab'); assert.equal(s.nodes.ed.value, 'a   b'); assert.deepEqual(sel(s), [4, 4]);
+  const one = tabBoot('spaces', 1); put(one, 'ab', 1); press(one, 'Tab'); assert.equal(one.nodes.ed.value, 'a b');
+  const eight = tabBoot('spaces', 8); put(eight, '', 0); press(eight, 'Tab'); assert.equal(eight.nodes.ed.value, '        ');
+});
+test('Tab key: with text selected Tab indents the lines it touches and never replaces the selection', () => {
+  const t = tabBoot('tab'); put(t, 'one\ntwo\nthree', 2, 10); press(t, 'Tab');
+  assert.equal(t.nodes.ed.value, '\tone\n\ttwo\n\tthree'); assert.deepEqual(sel(t), [3, 13], 'the selection still covers the same text');
+  put(t, 'hello', 1, 3); press(t, 'Tab'); assert.equal(t.nodes.ed.value, '\thello', 'a selection inside one line indents that line'); assert.deepEqual(sel(t), [2, 4]);
+  put(t, 'one\ntwo\nthree', 4, 7); press(t, 'Tab'); assert.equal(t.nodes.ed.value, 'one\n\ttwo\nthree'); assert.deepEqual(sel(t), [4, 8], 'a selection starting at a line start keeps the new indent inside it');
+  put(t, 'a\n\nb', 0, 4); press(t, 'Tab'); assert.equal(t.nodes.ed.value, '\ta\n\n\tb', 'blank lines in a block stay blank');
+  put(t, 'a\nb\nc', 0, 4); press(t, 'Tab'); assert.equal(t.nodes.ed.value, '\ta\n\tb\nc', 'a selection ending just after a line break leaves the next line alone');
+  const s = tabBoot('spaces', 2); put(s, 'a\nb', 0, 3); press(s, 'Tab'); assert.equal(s.nodes.ed.value, '  a\n  b');
+});
+test('Tab key: Shift+Tab takes one level off the caret line or the selected lines, and does nothing when there is none', () => {
+  const t = tabBoot('tab'); put(t, '\tone', 3); press(t, 'Tab', {shiftKey: true}); assert.equal(t.nodes.ed.value, 'one'); assert.deepEqual(sel(t), [2, 2]);
+  put(t, '\t\tx', 1); press(t, 'Tab', {shiftKey: true}); assert.equal(t.nodes.ed.value, '\tx'); assert.deepEqual(sel(t), [0, 0], 'a caret inside the removed indent goes to the line start');
+  put(t, '\ta\n\tb\nc', 0, 6); press(t, 'Tab', {shiftKey: true}); assert.equal(t.nodes.ed.value, 'a\nb\nc'); assert.deepEqual(sel(t), [0, 4]);
+  const before = t.inputs; put(t, 'x', 1); const r = press(t, 'Tab', {shiftKey: true}); assert.equal(r.prevented, true); assert.equal(t.nodes.ed.value, 'x'); assert.equal(t.inputs, before, 'no edit, no undo step, nothing sent');
+  const s = tabBoot('spaces', 4); put(s, '    x', 5); press(s, 'Tab', {shiftKey: true}); assert.equal(s.nodes.ed.value, 'x'); assert.deepEqual(sel(s), [1, 1]);
+  put(s, '  x', 3); press(s, 'Tab', {shiftKey: true}); assert.equal(s.nodes.ed.value, 'x', 'less than a full indent is taken off whole');
+  put(s, '\t  x', 4); press(s, 'Tab', {shiftKey: true}); assert.equal(s.nodes.ed.value, '  x', 'a tab counts as one level, whichever mode is on');
+});
+test('Tab key: Escape, then Tab, moves on, so the keyboard is never trapped', () => {
+  const b = tabBoot('tab'); put(b, 'ab', 1);
+  press(b, 'Tab'); assert.equal(b.nodes.ed.value, 'a\tb');
+  assert.equal(press(b, 'Escape').prevented, false, 'Escape is left to everything else');
+  assert.equal(press(b, 'Tab').prevented, false, 'the next Tab is the browser\'s'); assert.equal(b.nodes.ed.value, 'a\tb');
+  assert.equal(press(b, 'Tab').prevented, true, 'and the one after types again'); assert.equal(b.nodes.ed.value, 'a\t\tb');
+  press(b, 'Escape'); press(b, 'a'); assert.equal(press(b, 'Tab').prevented, true, 'another key in between cancels it');
+  press(b, 'Escape'); press(b, 'Shift', {shiftKey: true}); assert.equal(press(b, 'Tab', {shiftKey: true}).prevented, false, 'Shift+Tab moves back after Escape too');
+  press(b, 'Escape'); b.nodes.ed.emit('blur'); assert.equal(press(b, 'Tab').prevented, true, 'leaving the editor cancels it');
+});
+test('Tab key: modifier shortcuts, composition and Performance view are left alone', () => {
+  const b = tabBoot('tab'); put(b, 'ab', 1);
+  for (const o of [{ctrlKey: true}, {altKey: true}, {metaKey: true}, {isComposing: true}]) assert.equal(press(b, 'Tab', o).prevented, false, JSON.stringify(o));
+  assert.equal(b.nodes.ed.value, 'ab');
+  b.nodes.perfBtn.click(); assert.equal(b.nodes.ed.readOnly, true); assert.equal(press(b, 'Tab').prevented, false, 'the text on show is read-only'); assert.equal(b.nodes.ed.value, 'ab');
+});
+test('Tab key: it goes through execCommand (so Undo works) and falls back to setting the text', () => {
+  const b = tabBoot('tab'), ed = b.nodes.ed, calls = [];
+  b.document.execCommand = (cmd, ui, text) => { calls.push([cmd, text, ed.selectionStart, ed.selectionEnd]); ed.value = ed.value.slice(0, ed.selectionStart) + text + ed.value.slice(ed.selectionEnd); const p = ed.selectionStart + text.length; ed.setSelectionRange(p, p); ed.emit('input'); return true; };
+  put(b, 'ab', 1); press(b, 'Tab'); assert.deepEqual(calls, [['insertText', '\t', 1, 1]]); assert.equal(ed.value, 'a\tb'); assert.deepEqual(sel(b), [2, 2]); assert.equal(b.inputs, 1, 'only the browser\'s own input event, no second one');
+  put(b, 'one\ntwo', 1, 6); calls.length = 0; press(b, 'Tab');
+  assert.deepEqual(calls, [['insertText', '\tone\n\ttwo', 0, 7]], 'one edit for the whole block, so one Undo step'); assert.deepEqual(sel(b), [2, 8]);
+});
+test('Tab key: the Settings controls choose the mode and the width, remember them, announce, and reset to the defaults', () => {
+  const saved = {}, b = tabBoot('focus', 0, saved), n = b.nodes, root = b.document.documentElement;
+  const choice = m => b.document.querySelectorAll('[data-tab-choice]').find(x => x.getAttribute('data-tab-choice') === m);
+  choice('spaces').click(); assert.equal(choice('spaces').getAttribute('aria-pressed'), 'true'); assert.equal(choice('focus').getAttribute('aria-pressed'), 'false'); assert.equal(saved['syl-tab'], 'spaces');
+  b.flush(60); assert.match(n.status.textContent, /Tab key now types 4 spaces\. Press Escape, then Tab, to move on\./);
+  choice('tab').click(); b.flush(60); assert.match(n.status.textContent, /now types a tab\. Press Escape/); assert.equal(saved['syl-tab'], 'tab');
+  choice('focus').click(); b.flush(60); assert.equal(n.status.textContent, 'The Tab key moves to the next control.');
+  n.tabUp.click(); n.tabUp.click(); assert.equal(root.style['--tab'], '6'); assert.equal(n.tabWidthOut.textContent, '6 characters'); assert.equal(saved['syl-tabwidth'], '6');
+  n.tabUp.click(); n.tabUp.click(); assert.equal(n.tabUp.disabled, true, 'eight is the most'); assert.equal(root.style['--tab'], '8'); assert.equal(b.document.activeElement, n.tabDown, 'focus moves to the button that still works');
+  for (let i = 0; i < 7; i++) n.tabDown.click();
+  assert.equal(n.tabDown.disabled, true, 'one is the least'); assert.equal(n.tabWidthOut.textContent, '1 character'); assert.equal(root.style['--tab'], '1'); b.flush(60); assert.match(n.status.textContent, /^Tab width 1 character\.$/);
+  choice('spaces').click(); b.flush(60); assert.match(n.status.textContent, /types 1 space\./);
+  n.resetPrefs.click(); assert.equal(choice('focus').getAttribute('aria-pressed'), 'true'); assert.equal(root.style['--tab'], '4'); assert.equal(n.tabWidthOut.textContent, '4 characters'); assert.equal(saved['syl-tab'], 'focus'); assert.equal(saved['syl-tabwidth'], '4');
+  const again = tabBoot('spaces', 7); assert.equal(again.document.documentElement.style['--tab'], '7', 'remembered at the next start'); assert.equal(again.nodes.tabWidthOut.textContent, '7 characters');
+});
+test('Tab key: one width sets how wide a tab looks in the editor, its measuring copy and the mirror layer, so highlights stay aligned', () => {
+  const css = read('css/styles.css');
+  assert.equal((css.match(/tab-size: var\(--tab, 4\)/g) || []).length, 3, 'the editor, #measure and #hl share it'); assert.doesNotMatch(css, /tab-size: 4;/);
+  const html = read('index.html'), acc = html.slice(html.indexOf('<summary>Display Options</summary>'), html.indexOf('</details>', html.indexOf('<summary>Display Options</summary>')));
+  assert.match(acc, /id="lblTab">Tab key<\/div>/); assert.match(acc, /data-tab-choice="focus" aria-pressed="true">Moves on</); assert.match(acc, /aria-describedby="tabHint"/);
+  assert.match(acc, /Press Escape, then Tab, to move on\./); assert.match(acc, /id="tabDown" aria-label="Narrower tabs"/); assert.match(acc, /id="tabUp" aria-label="Wider tabs"/);
+  assert.ok(acc.indexOf('wrapToggle') < acc.indexOf('lblTab') && acc.indexOf('lblTab') < acc.indexOf('notesToggle'), 'after Wrap long lines, before the notes switch');
+});
