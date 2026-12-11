@@ -74,6 +74,7 @@
   var heightCache = new Map(), heightSig = "";
 
   function render() {
+    if (findOpen) queueFind();
     var lines = ed.value.split("\n"), html = "", total = 0, words = 0, filled = 0, estimated = 0, variable = 0;
     var hs = wrapOn ? lineHeights(lines) : null;
     for (var i = 0; i < lines.length; i++) {
@@ -502,6 +503,149 @@
     tabEdit(e.shiftKey);
   });
   ed.addEventListener("blur", function () { tabReleased = false; });
+
+  // Find and Replace (the magnifier left of the Performance view button; js/find.js does the matching). Single-line fields, plain text,
+  // case ignored. A search always starts at the top: typing in Find makes the first match current, Next (or Return) goes on and wraps,
+  // Shift+Return goes back. Only the current match is drawn, in the mirror layer, because a text area does not show its selection while
+  // another field has focus and focusing it would raise the keyboard on a phone. Replace and Replace All edit through typeOver, so each
+  // is one Undo step. Closing puts the selection on the current match.
+  var findBtn = document.getElementById("findBtn"), findPanel = document.getElementById("findPanel");
+  var findInput = document.getElementById("findInput"), replaceInput = document.getElementById("replaceInput"), findCount = document.getElementById("findCount");
+  var findNext = document.getElementById("findNext"), findClose = document.getElementById("findClose");
+  var replaceOne = document.getElementById("replaceOne"), replaceEvery = document.getElementById("replaceAll");
+  var findOpen = false, findCur = null, findTimer = null, findStale = false;
+
+  function matchWord(n) { return n + (n === 1 ? " match" : " matches"); }
+  function findButtons() {
+    var on = findInput.value !== "";
+    [findNext, replaceOne, replaceEvery].forEach(function (b) { b.setAttribute("aria-disabled", on ? "false" : "true"); });
+  }
+  function drawFind() { if (mirror) mirror.setFind(findOpen ? findCur : null); }
+  // Scrolls the editor so the current match is in view, above the keyboard on a phone. The match is an element in the mirror layer,
+  // which lays text out exactly as the editor does, so its position there is its position in the editor.
+  function revealFind() {
+    var hl = document.getElementById("hl"), el = hl && typeof hl.querySelector === "function" ? hl.querySelector(".fmark") : null;
+    if (!el || typeof el.getBoundingClientRect !== "function") return;
+    var box = el.getBoundingClientRect(), base = hl.getBoundingClientRect();
+    if (typeof box.top !== "number" || typeof base.top !== "number") return;
+    var top = box.top - base.top + hl.scrollTop, left = box.left - base.left + hl.scrollLeft, height = box.height || 0, view = ed.clientHeight;
+    var pad = Math.min(view / 4, 3 * height);
+    if (top < ed.scrollTop + pad || top + height > ed.scrollTop + view - pad) ed.scrollTop = Math.max(0, top - view / 3);
+    if (!wrapOn && (left < ed.scrollLeft || left > ed.scrollLeft + ed.clientWidth - 40)) ed.scrollLeft = Math.max(0, left - ed.clientWidth / 3);
+  }
+  // Recounts and redraws. jump: make the first match in the document current (what typing in Find does); otherwise the current match
+  // stays if it is still one.
+  function refreshFind(jump) {
+    var needle = findInput.value, text = ed.value;
+    findStale = false;
+    findButtons();
+    if (!needle) { findCur = null; findCount.textContent = ""; drawFind(); return; }
+    if (jump) findCur = AppFind.after(text, needle, 0);
+    else if (findCur) {
+      var again = AppFind.after(text, needle, findCur.start);
+      findCur = again && again.start === findCur.start ? again : null;
+    }
+    var c = AppFind.count(text, needle, findCur ? findCur.start : -1), total = c.total + (c.capped ? "+" : "");
+    findCount.textContent = !c.total ? "none" : c.index ? c.index + " of " + total : c.total === 1 && !c.capped ? "1 match" : total + " matches";
+    drawFind();
+    if (jump && findCur) revealFind();
+  }
+  function queueFind() { clearTimeout(findTimer); findTimer = setTimeout(function () { if (findOpen) refreshFind(false); }, 150); }
+  function stepFind(dir) {
+    var needle = findInput.value, text = ed.value, m, said = "";
+    if (!needle) { findInput.focus(); say("Type what to find."); return; }
+    if (dir > 0) {
+      m = AppFind.after(text, needle, findCur ? findCur.end : 0);
+      if (!m && findCur) { m = AppFind.after(text, needle, 0); if (m) said = "Back at the top. "; }
+    } else {
+      m = AppFind.before(text, needle, findCur ? findCur.start : text.length + 1);
+      if (!m && findCur) { m = AppFind.before(text, needle, text.length + 1); if (m) said = "Back at the bottom. "; }
+    }
+    if (!m) { findCur = null; refreshFind(false); say("No matches."); return; }
+    findCur = m;
+    refreshFind(false);
+    revealFind();
+    say(said + findCount.textContent + ".");
+  }
+  // Next, or Return in Find. Just after the Find text changed, the first match is not current yet: this is what makes it current.
+  function findForward() {
+    if (findStale) { clearTimeout(findTimer); refreshFind(true); say(findCount.textContent + "."); return; }
+    stepFind(1);
+  }
+  function replaceHere() {
+    var needle = findInput.value, repl = replaceInput.value;
+    if (!needle) { findInput.focus(); say("Type what to find."); return; }
+    if (findStale) { clearTimeout(findTimer); refreshFind(true); }
+    if (!findCur) { stepFind(1); return; }
+    var still = AppFind.after(ed.value, needle, findCur.start);
+    if (!still || still.start !== findCur.start) { findCur = null; stepFind(1); return; }
+    var from = document.activeElement, at = findCur.start;
+    typeOver(at, findCur.end, repl, at + repl.length, at + repl.length);
+    if (from && from !== ed && typeof from.focus === "function") from.focus({ preventScroll: true }); // stay on the button, so it can be pressed again
+    findCur = AppFind.after(ed.value, needle, at + repl.length);
+    refreshFind(false);
+    revealFind();
+    say("Replaced. " + (findCur ? findCount.textContent + "." : "No more matches."));
+  }
+  function replaceEverything() {
+    var needle = findInput.value, repl = replaceInput.value, text = ed.value;
+    if (!needle) { findInput.focus(); say("Type what to find."); return; }
+    var r = AppFind.replaceAll(text, needle, repl);
+    if (!r.count) { say("No matches."); return; }
+    var top = ed.scrollTop, first = AppFind.after(text, needle, 0).start;
+    typeOver(0, text.length, r.text, first + repl.length, first + repl.length); // one edit, so one Undo; the focus is in the editor, so Undo works at once
+    ed.scrollTop = top;
+    findCur = null;
+    refreshFind(false);
+    notify((repl ? "Replaced " + matchWord(r.count) + " with “" + repl + "”." : "Removed " + matchWord(r.count) + ".") + " Undo brings them back.");
+  }
+  function openFind() {
+    if (perfOn) return;
+    findOpen = true;
+    findPanel.hidden = false;
+    findBtn.setAttribute("aria-pressed", "true");
+    findInput.focus();
+    if (typeof findInput.select === "function") findInput.select();
+    refreshFind(true);
+  }
+  // toEditor: put the selection on the current match, in the editor (Escape and the close button); the header button and Performance view just close.
+  function closeFind(toEditor) {
+    if (!findOpen) return;
+    var cur = findCur;
+    findOpen = false;
+    findPanel.hidden = true;
+    findBtn.setAttribute("aria-pressed", "false");
+    clearTimeout(findTimer);
+    findCur = null;
+    drawFind();
+    if (toEditor) { ed.focus(); if (cur) ed.setSelectionRange(cur.start, cur.end); }
+  }
+  findBtn.addEventListener("click", function () { if (findOpen) closeFind(false); else openFind(); });
+  findClose.addEventListener("click", function () { closeFind(true); });
+  findNext.addEventListener("click", findForward);
+  replaceOne.addEventListener("click", replaceHere);
+  replaceEvery.addEventListener("click", replaceEverything);
+  findInput.addEventListener("input", function () {
+    findStale = true;
+    findButtons();
+    clearTimeout(findTimer);
+    findTimer = setTimeout(function () { refreshFind(true); }, 120);
+  });
+  findInput.addEventListener("keydown", function (e) {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); if (e.shiftKey && !findStale) stepFind(-1); else findForward(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeFind(true); }
+  });
+  replaceInput.addEventListener("keydown", function (e) {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); replaceHere(); }
+    else if (e.key === "Escape") { e.preventDefault(); closeFind(true); }
+  });
+  // In the apps there is no browser find to replace, so Cmd/Ctrl-F opens this one. In a browser the button is the way in: the
+  // browser's own find is left alone.
+  document.addEventListener("keydown", function (e) {
+    if (host && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "f" || e.key === "F")) { e.preventDefault(); openFind(); }
+  });
   // Bracketed notes ([Chorus], [x2]) get a box in the mirror layer; the same matched pairs are left out of the counts.
   var notesBox = document.getElementById("notesToggle");
   function setNotes(on) { notesBox.checked = on; if (mirror) mirror.setNotes(on); }
@@ -908,7 +1052,7 @@
   // editor. Display options carry over because the page keeps its settings; the CSS hides the counts, rhymes, header, footer
   // and files drawer. The screen is kept awake while it is on, where the browser allows it. Nothing here needs the native side.
   var perfBtn = document.getElementById("perfBtn"), perfExit = document.getElementById("perfExit"), perfOn = false, perfFiles = false, perfHeld = null, wakeLock = null;
-  if (host) clearBtn.after(perfBtn); // in the apps, Performance view sits right of the "+"
+  if (host) { clearBtn.after(perfBtn); perfBtn.before(findBtn); } // in the apps, Performance view sits right of the "+" and Find left of it
   function perfWake(on) {
     try {
       if (!on) { if (wakeLock) { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); } return; }
@@ -927,6 +1071,7 @@
     ed.readOnly = on;
     perfExit.hidden = !on;
     if (on) {
+      closeFind(false);
       perfFiles = Boolean(host && filesOpen); // a files drawer would cover the text (or make it inert) on a narrow window
       if (perfFiles) setFilesOpen(false, false);
       ed.blur(); // no keyboard on a phone or tablet
@@ -967,6 +1112,7 @@
         var shown = text !== ed.value, found = shown ? AppEditor.strip(text, countable) : null;
         if (shown) {
           exitPerf(); // the native side replaced the text (New, Open, another file): leave Performance view
+          findCur = null;
           var start = ed.selectionStart, end = ed.selectionEnd, top = ed.scrollTop;
           ed.value = text;
           if (typeof start === "number" && typeof ed.setSelectionRange === "function") {

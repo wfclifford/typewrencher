@@ -8,6 +8,7 @@ const base = path.resolve(__dirname, '..');
 require('../js/preferences.js');
 require('../js/syllables.js');
 require('../js/editor.js');
+require('../js/find.js');
 require('../js/host.js');
 require('../js/license.js');
 require('../js/version.js');
@@ -72,7 +73,7 @@ function boot(saved = {}, native = true, opts = {}) {
   }
   const context = {
     document, console, AppPreferences, SyllableCounter, AppEditor, AppHost, AppVersion: globalThis.AppVersion, CMU_LICENSE: globalThis.CMU_LICENSE,
-    CMUDictionary: {load(progress) { loads++; return opts.dictLoad ? opts.dictLoad(progress) : new Promise(() => {}); }},
+    AppFind, CMUDictionary: {load(progress) { loads++; return opts.dictLoad ? opts.dictLoad(progress) : new Promise(() => {}); }},
     matchMedia: query => query.includes('900px') ? mq : {matches: false, addEventListener() {}},
     localStorage: {getItem: k => saved[k] ?? null, removeItem: k => { delete saved[k]; }, setItem: (k, v) => { if (!opts.readOnlyStorage) saved[k] = v; }, get length() { return Object.keys(saved).length; }, key: i => Object.keys(saved)[i] ?? null},
     setTimeout: (f, ms) => { timers.push({f, ms, done: false}); return timers.length; }, clearTimeout(id) { if (timers[id - 1]) timers[id - 1].done = true; },
@@ -832,7 +833,7 @@ test('every css/js reference in index.html carries a current content version (ru
 });
 test('stamp tool: an edited file is reported stale, restamping fixes only that file, and the check never writes', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-'));
-  for (const f of ['index.html', 'css/styles.css', 'js/app.js', 'js/startup.js', 'js/license.js', 'js/preferences.js', 'js/syllables.js', 'js/rhymes.js', 'js/rhymes-ui.js', 'js/mirror.js', 'js/dictionary.js', 'js/host.js', 'js/version.js', 'js/editor.js', 'js/dialogs.js', 'tools/stamp.js']) {
+  for (const f of ['index.html', 'css/styles.css', 'js/app.js', 'js/startup.js', 'js/license.js', 'js/preferences.js', 'js/syllables.js', 'js/rhymes.js', 'js/rhymes-ui.js', 'js/mirror.js', 'js/find.js', 'js/dictionary.js', 'js/host.js', 'js/version.js', 'js/editor.js', 'js/dialogs.js', 'tools/stamp.js']) {
     fs.mkdirSync(path.dirname(path.join(dir, f)), {recursive: true}); fs.copyFileSync(path.join(base, f), path.join(dir, f));
   }
   await runStamp(dir); // this copy holds fewer files than the site, so its build id differs from the repository's
@@ -841,7 +842,7 @@ test('stamp tool: an edited file is reported stale, restamping fixes only that f
   fs.appendFileSync(path.join(dir, 'js/app.js'), '\n// edit\n');
   const stale = await runStamp(dir, '--check'); assert.equal(stale.code, 1); assert.match(stale.stderr, /js\/app\.js/); assert.doesNotMatch(stale.stderr, /counter\.js/);
   assert.equal(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), before, 'check does not write');
-  assert.match((await runStamp(dir)).stdout, /Updated 2 of 14 references: js\/version\.js, js\/app\.js/, 'app.js, and version.js because the build id changed');
+  assert.match((await runStamp(dir)).stdout, /Updated 2 of 15 references: js\/version\.js, js\/app\.js/, 'app.js, and version.js because the build id changed');
   const after = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   assert.notEqual(after, before); assert.equal((await runStamp(dir, '--check')).code, 0);
   assert.equal(after.replace(/js\/app\.js\?v=[a-f0-9]+/, '').length, before.replace(/js\/app\.js\?v=[a-f0-9]+/, '').length, 'only app.js changed');
@@ -2417,9 +2418,9 @@ test('Name field on phones: own full-width row under 480px, 16px on touch screen
   const html = read('index.html'); // the order the page relies on: Name stays inside .savebox, before Export
   assert.ok(html.indexOf('id="fname"') < html.indexOf('id="save"') && html.indexOf('class="savebox"') < html.indexOf('id="fname"'));
 });
-test('Export button on very narrow screens: idle label hidden under 360px, label shown while it flashes, still 44px wide', () => {
+test('Export button on narrow screens: idle label hidden under 480px, label shown while it flashes, still 44px wide', () => {
   const css = read('css/styles.css');
-  assert.match(css, /@media \(max-width: 359px\) \{\s*#save:not\(\.flashing\) #saveLabel \{ display: none; \}\s*#save:not\(\.flashing\) \{ min-width: var\(--hit\); justify-content: center; \}/);
+  assert.match(css, /@media \(max-width: 479px\) \{\s*#save:not\(\.flashing\) #saveLabel \{ display: none; \}\s*#save:not\(\.flashing\) \{ min-width: var\(--hit\); justify-content: center; \}/);
   const b = boot(), n = b.nodes; n.ed.value = 'cat'; n.ed.emit('input');
   assert.equal(n.save.classList.contains('flashing'), false, 'idle: no flash class');
   n.save.click(); b.flush(60);
@@ -2647,7 +2648,7 @@ test('Performance view: display options carry over untouched, and the CSS hides 
   assert.deepEqual(['data-tone', 'data-font', 'data-theme'].map(k => root.getAttribute(k)), before); assert.equal(root.style['--scale'], scale);
   assert.equal(Object.keys(b.saved).some(k => /perf/i.test(k)), false, 'the view is never remembered: a reload opens the editor');
   const css = read('css/styles.css');
-  assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\), html\[data-perf="on"\] #stripBar, html\[data-perf="on"\] #rhymeDock,\s*html\[data-perf="on"\] footer, html\[data-perf="on"\] \.files-panel, html\[data-perf="on"\] #hostNote \{ display: none; \}/);
+  assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\), html\[data-perf="on"\] #stripBar, html\[data-perf="on"\] #rhymeDock,\s*html\[data-perf="on"\] footer, html\[data-perf="on"\] \.files-panel, html\[data-perf="on"\] #hostNote, html\[data-perf="on"\] \.find-panel \{ display: none; \}/);
   assert.match(css, /html\[data-perf="on"\] #hl \{ visibility: hidden; \}/, 'the rhyme highlight mirror stays hidden');
   assert.match(css, /html\[data-perf="on"\] #gutter \{ display: none; \}/, 'no count gutter: the text is centered and a little wider');
 });
@@ -2749,7 +2750,7 @@ function bootStartup({globals = {}, ready = false, state = 'loading'} = {}) {
   vm.createContext(context); vm.runInContext(read('js/startup.js'), context);
   return {box, msg, reload, loads, get reloaded() { return reloaded; }, run: () => { for (const [k, f] of loads) if (k === 'load') f(); }};
 }
-const allGlobals = {CMU_LICENSE: 1, AppVersion: 1, AppPreferences: 1, SyllableCounter: 1, Rhymes: 1, AppMirror: 1, RhymePanel: 1, CMUDictionary: 1, AppHost: 1, AppEditor: 1, AppDialogs: 1};
+const allGlobals = {CMU_LICENSE: 1, AppVersion: 1, AppPreferences: 1, SyllableCounter: 1, Rhymes: 1, AppMirror: 1, AppFind: 1, RhymePanel: 1, CMUDictionary: 1, AppHost: 1, AppEditor: 1, AppDialogs: 1};
 test('startup notice: stays hidden when everything loaded and app.js finished', () => {
   const s = bootStartup({globals: allGlobals, ready: true}); assert.equal(s.loads.length, 1, 'waits for the page to finish loading'); s.run();
   assert.equal(s.box.hidden, true); assert.equal(s.msg.textContent, '');
@@ -2862,4 +2863,136 @@ test('Tab key: one width sets how wide a tab looks in the editor, its measuring 
   assert.match(acc, /id="lblTab">Tab key<\/div>/); assert.match(acc, /data-tab-choice="focus" aria-pressed="true">Moves on</); assert.match(acc, /aria-describedby="tabHint"/);
   assert.match(acc, /Press Escape, then Tab, to move on\./); assert.match(acc, /id="tabDown" aria-label="Narrower tabs"/); assert.match(acc, /id="tabUp" aria-label="Wider tabs"/);
   assert.ok(acc.indexOf('wrapToggle') < acc.indexOf('notesToggle') && acc.indexOf('notesToggle') < acc.indexOf('lblTab'), 'Wrap long lines, then Brackets, then the Tab key');
+});
+
+// ---- Find and Replace (js/find.js, the panel in js/app.js, the match drawn by js/mirror.js)
+test('Find and Replace logic: plain text, any case, matches never overlap, nothing is searched twice', () => {
+  const F = AppFind, text = 'Night falls. night Falls, NIGHT.';
+  assert.deepEqual(F.after(text, 'night', 0), {start: 0, end: 5}); assert.deepEqual(F.after(text, 'night', 1), {start: 13, end: 18}); assert.equal(F.after(text, 'night', 40), null);
+  assert.deepEqual(F.before(text, 'night', 25), {start: 13, end: 18}); assert.equal(F.before(text, 'night', 0), null);
+  assert.deepEqual(F.count(text, 'night', 13), {total: 3, index: 2, capped: false}); assert.deepEqual(F.count(text, 'night', -1), {total: 3, index: 0, capped: false});
+  assert.deepEqual(F.count('aaa', 'aa', 0), {total: 1, index: 1, capped: false}, 'matches do not overlap');
+  assert.deepEqual(F.after('a.b a+b (x)', 'a+b', 0), {start: 4, end: 7}); assert.equal(F.after('a.b axb', 'a.b', 1), null, '"." is a dot, not any character');
+  for (const s of ['(x)', '[y]', '{z}', '\\', '^$|?*']) assert.notEqual(F.after('cost (x) [y] {z} \\ ^$|?*', s, 0), null, s + ' is plain text');
+  assert.deepEqual(F.replaceAll(text, 'night', 'day'), {text: 'day falls. day Falls, day.', count: 3});
+  assert.deepEqual(F.replaceAll('a b', 'a', '$&$1'), {text: '$&$1 b', count: 1}, 'a dollar in the replacement is a dollar');
+  assert.deepEqual(F.replaceAll('aaaa', 'aa', 'a'), {text: 'aa', count: 2}, 'the replaced text is not searched again');
+  assert.deepEqual(F.replaceAll(text, '', 'x'), {text, count: 0}); assert.equal(F.after(text, '', 0), null); assert.equal(F.before(text, '', 9), null);
+  assert.deepEqual(F.after('Ünder', 'ünder', 0), {start: 0, end: 5}, 'accented letters ignore case too');
+  const big = F.count('e'.repeat(F.LIMIT + 50), 'e', 0); assert.deepEqual([big.total, big.capped], [F.LIMIT, true], 'counting stops at the limit and says so');
+  assert.equal(F.count('e'.repeat(F.LIMIT), 'e', 0).capped, false, 'exactly the limit is not "more"');
+});
+test('Find and Replace: the mirror layer draws the current match, and it can sit over the rhyme mark and inside a note box', () => {
+  const N = miniDom(), hl = new N('div');
+  global.document = {createElement: x => new N(x), createTextNode: x => Object.assign(new N('#text'), {_text: String(x)}), addEventListener() {}, removeEventListener() {}, activeElement: null};
+  const ta = Object.assign(new N('textarea'), {value: 'Night [x2] night falls', selectionStart: 0, selectionEnd: 0, scrollTop: 0, scrollLeft: 0});
+  const m = AppMirror.create({textarea: ta, el: hl, document: global.document});
+  const found = () => hl.all(n => (n.className || '') === 'fmark'), marks = () => hl.all(n => n.tag === 'mark');
+  assert.equal(found().length, 0); assert.equal(hl.textContent, '', 'nothing is drawn until there is a match');
+  m.setFind({start: 11, end: 16}); assert.deepEqual(found().map(n => n.textContent), ['night']); assert.equal(hl.textContent.replace('​', ''), ta.value, 'the text itself is unchanged');
+  m.setMark({start: 12, end: 14}); assert.equal(found()[0].all(n => n.tag === 'mark').length, 1, 'a rhyme mark inside the match stays inside it'); assert.equal(marks()[0].textContent, 'ig');
+  m.setMark({start: 8, end: 13}); assert.equal(marks().length >= 1 && found().length === 1, true, 'a rhyme mark that straddles the edge still shows, and so does the match');
+  m.setMark(null); m.setNotes(true); m.setFind({start: 7, end: 9}); assert.equal(hl.all(n => n.className === 'bnote')[0].all(n => n.className === 'fmark').length, 1, 'a match inside a [note] is drawn inside its box');
+  for (const bad of [{start: 5, end: 5}, {start: 9, end: 3}, {start: 20, end: 99}, {start: -2, end: 4}]) { m.setFind(bad); assert.equal(found().length, 0, JSON.stringify(bad) + ' draws nothing'); }
+  m.setNotes(false); m.setFind({start: 0, end: 5}); assert.equal(found().length, 1); m.setFind(null); assert.equal(hl.textContent, '', 'cleared'); m.setFind({start: 0, end: 5}); m.destroy(); assert.equal(found().length, 0, 'destroy clears it');
+  const css = read('css/styles.css'); assert.match(css, /#hl \.fmark \{ background: var\(--ink\); color: var\(--bg\); border-radius: 2px; \}/, 'an inverted block in every tone');
+});
+
+function findBoot(text = '', opts = {}) {
+  const globals = {Event: class { constructor(type) { this.type = type; } }, ...(opts.globals || {})};
+  const b = opts.host ? bootHost({}, {globals}) : boot({}, true, {globals}), ed = b.nodes.ed;
+  Object.assign(ed, {value: text, selectionStart: 0, selectionEnd: 0, setSelectionRange(a, c) { ed.selectionStart = a; ed.selectionEnd = c; }, dispatchEvent(e) { ed.emit(e.type); }});
+  b.inputs = 0; ed.addEventListener('input', () => b.inputs++);
+  return b;
+}
+const findKey = (node, key, o = {}) => { const r = {prevented: false}; node.emit('keydown', {key, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault: () => { r.prevented = true; }, ...o}); return r; };
+const findFor = (b, s) => { b.nodes.findInput.value = s; b.nodes.findInput.emit('input'); b.flush(120); };
+const saidNow = b => { b.flush(60); return b.nodes.status.textContent; };
+const SONG = 'Night falls. night Falls, NIGHT.';
+
+test('Find and Replace: the markup, the button next to Performance view, and the script that loads first', () => {
+  const html = read('index.html'), pos = s => html.indexOf(s);
+  assert.ok(pos('id="findBtn"') < pos('id="perfBtn"') && pos('id="perfBtn"') < pos('id="clearBtn"'), 'on the web: Find, Performance view, then the skull');
+  assert.ok(pos('</header>') < pos('id="findPanel"') && pos('id="findPanel"') < pos('id="stripBar"'), 'the panel sits under the header, so it pushes the text down');
+  assert.match(html, /<button id="findBtn"[^>]*aria-pressed="false" aria-controls="findPanel" aria-label="Find and replace"/);
+  assert.match(html, /<section id="findPanel" class="find-panel" aria-label="Find and replace" hidden>/);
+  for (const id of ['findInput', 'replaceInput']) assert.match(html, new RegExp('<input id="' + id + '" type="text"[^>]*autocomplete="off"[^>]*spellcheck="false"'), id + ' is a single-line field');
+  assert.doesNotMatch(html, /<textarea id="(find|replace)/);
+  assert.ok(pos('js/find.js') < pos('js/app.js') && pos('js/find.js') > 0, 'find.js loads before app.js'); assert.match(read('js/startup.js'), /\['find\.js', 'AppFind'\]/, 'a blocked find.js is named in the startup notice');
+  const b = findBoot(); assert.ok(Object.hasOwn(b.nodes.findPanel.attrs, 'hidden'), 'closed at the start');
+  const h = findBoot('', {host: true}); assert.deepEqual(h.nodes.clearBtn.movedAfter, [h.nodes.perfBtn], 'in the apps Performance view follows the "+"'); assert.deepEqual(h.nodes.perfBtn.movedBefore, [h.nodes.findBtn], 'and Find sits left of it');
+  assert.equal(b.nodes.perfBtn.movedBefore, undefined, 'the web order is not changed in script');
+});
+test('Find: the button opens the panel with the cursor in Find; typing finds the first match from the top and counts them', () => {
+  const b = findBoot(SONG), n = b.nodes; n.findBtn.click();
+  assert.equal(n.findPanel.hidden, false); assert.equal(n.findBtn.getAttribute('aria-pressed'), 'true'); assert.equal(b.document.activeElement, n.findInput);
+  for (const id of ['findNext', 'replaceOne', 'replaceAll']) assert.equal(n[id].getAttribute('aria-disabled'), 'true', id + ' waits for something to find');
+  findFor(b, 'night'); assert.equal(n.findCount.textContent, '1 of 3'); for (const id of ['findNext', 'replaceOne', 'replaceAll']) assert.equal(n[id].getAttribute('aria-disabled'), 'false', id);
+  assert.deepEqual([n.ed.selectionStart, n.ed.selectionEnd], [0, 0], 'the editor is untouched while searching');
+  findFor(b, 'zzz'); assert.equal(n.findCount.textContent, 'none'); findFor(b, ''); assert.equal(n.findCount.textContent, ''); assert.equal(n.findNext.getAttribute('aria-disabled'), 'true');
+  findFor(b, 'FALLS'); assert.equal(n.findCount.textContent, '1 of 2', 'any case'); findFor(b, 'falls.'); assert.equal(n.findCount.textContent, '1 of 1', 'a dot is a dot: "falls," does not match "falls."');
+  n.findBtn.click(); assert.equal(n.findPanel.hidden, true, 'the header button closes it again'); assert.equal(n.findBtn.getAttribute('aria-pressed'), 'false');
+});
+test('Find: Next goes on and wraps, Shift+Return goes back, and Return right after typing makes the first match current instead of skipping it', () => {
+  const b = findBoot(SONG), n = b.nodes; n.findBtn.click(); findFor(b, 'night');
+  n.findNext.click(); assert.equal(n.findCount.textContent, '2 of 3'); assert.equal(saidNow(b), '2 of 3.');
+  n.findNext.click(); assert.equal(n.findCount.textContent, '3 of 3');
+  n.findNext.click(); assert.equal(n.findCount.textContent, '1 of 3'); assert.equal(saidNow(b), 'Back at the top. 1 of 3.');
+  assert.equal(findKey(n.findInput, 'Enter', {shiftKey: true}).prevented, true); assert.equal(n.findCount.textContent, '3 of 3'); assert.equal(saidNow(b), 'Back at the bottom. 3 of 3.');
+  findKey(n.findInput, 'Enter', {shiftKey: true}); assert.equal(n.findCount.textContent, '2 of 3');
+  findKey(n.findInput, 'Enter'); assert.equal(n.findCount.textContent, '3 of 3');
+  n.findInput.value = 'falls'; n.findInput.emit('input'); findKey(n.findInput, 'Enter'); assert.equal(n.findCount.textContent, '1 of 2', 'typed and pressed Return before the search ran: the first match, not the second'); assert.equal(saidNow(b), '1 of 2.');
+  findKey(n.findInput, 'Enter'); assert.equal(n.findCount.textContent, '2 of 2');
+  findFor(b, 'zzz'); n.findNext.click(); assert.equal(saidNow(b), 'No matches.');
+  findFor(b, ''); n.findNext.click(); assert.equal(saidNow(b), 'Type what to find.'); assert.equal(b.document.activeElement, n.findInput);
+  findFor(b, 'only'); b.nodes.ed.value = 'only one only'; findFor(b, 'one'); n.findNext.click(); assert.equal(n.findCount.textContent, '1 of 1'); assert.equal(saidNow(b), 'Back at the top. 1 of 1.', 'a single match wraps onto itself');
+});
+test('Replace: one match at a time, then on to the next; replacing never searches the new text again', () => {
+  const b = findBoot(SONG), n = b.nodes; n.findBtn.click(); findFor(b, 'night'); n.replaceInput.value = 'day';
+  n.replaceOne.click(); assert.equal(n.ed.value, 'day falls. night Falls, NIGHT.'); assert.equal(n.findCount.textContent, '1 of 2'); assert.equal(saidNow(b), 'Replaced. 1 of 2.'); assert.equal(b.inputs, 1, 'one edit, announced like typing');
+  findKey(n.replaceInput, 'Enter'); assert.equal(n.ed.value, 'day falls. day Falls, NIGHT.'); findKey(n.replaceInput, 'Enter'); assert.equal(n.ed.value, 'day falls. day Falls, day.'); assert.equal(saidNow(b), 'Replaced. No more matches.'); assert.equal(n.findCount.textContent, 'none');
+  const c = findBoot('a a'), m = c.nodes; m.findBtn.click(); findFor(c, 'a'); m.replaceInput.value = 'aa'; m.replaceOne.click(); m.replaceOne.click(); assert.equal(m.ed.value, 'aa aa', 'the inserted text is not searched again, so it cannot loop');
+  const d = findBoot('one two'), k = d.nodes; k.findBtn.click(); findFor(d, 'two'); k.findNext.click(); k.replaceInput.value = 'x'; findFor(d, 'one'); k.replaceOne.click(); assert.equal(k.ed.value, 'x two');
+  const e = findBoot('abc abc'), q = e.nodes; q.findBtn.click(); findFor(e, 'abc'); q.replaceInput.value = ''; q.replaceOne.click(); assert.equal(q.ed.value, ' abc', 'an empty Replace field deletes the match');
+  const f = findBoot('no match here'), r = f.nodes; r.findBtn.click(); findFor(f, 'zzz'); r.replaceOne.click(); assert.equal(r.ed.value, 'no match here'); assert.equal(saidNow(f), 'No matches.'); findFor(f, ''); r.replaceOne.click(); assert.equal(saidNow(f), 'Type what to find.');
+  const g = findBoot('x'); g.nodes.findBtn.click(); findFor(g, 'x'); g.nodes.findNext.click(); g.nodes.ed.value = 'changed'; g.nodes.replaceOne.click(); assert.equal(g.nodes.ed.value, 'changed', 'if the match is gone, Replace only moves on');
+});
+test('Replace All: every match in one edit, one Undo step, the editor keeps the focus, and the banner says how many', () => {
+  const b = findBoot(SONG), n = b.nodes; n.findBtn.click(); findFor(b, 'night'); n.replaceInput.value = 'day'; n.replaceAll.click();
+  assert.equal(n.ed.value, 'day falls. day Falls, day.'); assert.equal(b.inputs, 1, 'one edit'); assert.equal(n.findCount.textContent, 'none'); assert.equal(b.document.activeElement, n.ed, 'Undo works at once');
+  assert.equal(n.hostNote.hidden, false); assert.equal(n.hostNoteText.textContent, 'Replaced 3 matches with “day”. Undo brings them back.');
+  const calls = [], c = findBoot(SONG), m = c.nodes; c.document.execCommand = (cmd, ui, text) => { calls.push([cmd, text, m.ed.selectionStart, m.ed.selectionEnd]); m.ed.value = text; m.ed.emit('input'); return true; };
+  m.findBtn.click(); findFor(c, 'night'); m.replaceInput.value = 'day'; m.replaceAll.click(); assert.deepEqual(calls, [['insertText', 'day falls. day Falls, day.', 0, SONG.length]], 'a single insertText over the whole text: one Undo step'); assert.equal(c.inputs, 1);
+  const one = findBoot('a b'), o = one.nodes; o.findBtn.click(); findFor(one, 'a'); o.replaceInput.value = 'x'; o.replaceAll.click(); assert.equal(o.hostNoteText.textContent, 'Replaced 1 match with “x”. Undo brings them back.');
+  const gone = findBoot('aa bb aa'), g = gone.nodes; g.findBtn.click(); findFor(gone, 'aa'); g.replaceInput.value = ''; g.replaceAll.click(); assert.equal(g.ed.value, ' bb '); assert.equal(g.hostNoteText.textContent, 'Removed 2 matches. Undo brings them back.');
+  const none = findBoot('abc'), z = none.nodes; z.findBtn.click(); findFor(none, 'zzz'); z.replaceAll.click(); assert.equal(z.ed.value, 'abc'); assert.equal(saidNow(none), 'No matches.'); assert.equal(none.inputs, 0, 'nothing edited');
+  findFor(none, ''); z.replaceAll.click(); assert.equal(saidNow(none), 'Type what to find.');
+  const dollar = findBoot('cost'), d = dollar.nodes; d.findBtn.click(); findFor(dollar, 'cost'); d.replaceInput.value = '$&'; d.replaceAll.click(); assert.equal(d.ed.value, '$&', 'the replacement is taken as written');
+});
+test('Find: Escape or the close button closes the panel and selects the current match in the editor; the count follows edits and new documents', () => {
+  const b = findBoot(SONG), n = b.nodes; n.findBtn.click(); findFor(b, 'falls'); n.findNext.click();
+  assert.equal(findKey(n.findInput, 'Escape').prevented, true); assert.equal(n.findPanel.hidden, true); assert.equal(b.document.activeElement, n.ed); assert.deepEqual([n.ed.selectionStart, n.ed.selectionEnd], [19, 24], 'the match that was current');
+  n.findBtn.click(); findFor(b, 'night'); findKey(n.replaceInput, 'Escape'); assert.equal(n.findPanel.hidden, true, 'Escape works in the Replace field too'); assert.deepEqual([n.ed.selectionStart, n.ed.selectionEnd], [0, 5]);
+  n.findBtn.click(); findFor(b, 'night'); n.findClose.click(); assert.equal(n.findPanel.hidden, true); assert.equal(n.findBtn.getAttribute('aria-pressed'), 'false'); assert.equal(b.document.activeElement, n.ed);
+  n.findBtn.click(); assert.equal(n.findInput.value, 'night', 'the Find text is kept while the page stays open'); assert.equal(n.findCount.textContent, '1 of 3');
+  n.ed.value += ' night'; n.ed.emit('input'); b.flush(150); assert.equal(n.findCount.textContent, '1 of 4', 'typing in the text updates the count');
+  n.ed.value = 'x'; n.ed.emit('input'); b.flush(150); assert.equal(n.findCount.textContent, 'none');
+  const e = findBoot(SONG), q = e.nodes; q.findBtn.click(); findFor(e, 'falls'); q.findNext.click(); q.ed.value = 'falls once'; q.ed.emit('input'); e.flush(150); assert.equal(q.findCount.textContent, '1 match', 'the old position is not kept when the text under it changed');
+});
+test('Find: Performance view closes it, and Cmd or Ctrl-F opens it in the apps only, leaving the browser\'s own find alone', () => {
+  const b = findBoot(SONG), n = b.nodes; n.findBtn.click(); findFor(b, 'night'); n.perfBtn.click();
+  assert.equal(n.findPanel.hidden, true, 'entering Performance view closes the panel'); assert.equal(n.findBtn.getAttribute('aria-pressed'), 'false'); n.findBtn.click(); assert.equal(n.findPanel.hidden, true, 'and it cannot open while the text is on show');
+  n.perfExit.emit('click', {detail: 0}); n.findBtn.click(); assert.equal(n.findPanel.hidden, false); assert.equal(n.findInput.value, 'night');
+  const css = read('css/styles.css'); assert.match(css, /html\[data-perf="on"\] header > :not\(#perfExit\)/, 'the header button is hidden there with the rest of the header');
+  const web = findBoot(SONG), w = web.document; const r = {p: false}; w.emit('keydown', {key: 'f', metaKey: true, preventDefault: () => { r.p = true; }}); assert.equal(r.p, false, 'a browser keeps its own find'); assert.notEqual(web.nodes.findPanel.hidden, false);
+  for (const o of [{metaKey: true}, {ctrlKey: true}, {metaKey: true, key: 'F'}]) { const app = findBoot(SONG, {host: true}), hit = {p: false}; app.document.emit('keydown', {key: 'f', ...o, preventDefault: () => { hit.p = true; }}); assert.equal(hit.p, true, JSON.stringify(o)); assert.equal(app.nodes.findPanel.hidden, false); assert.equal(app.document.activeElement, app.nodes.findInput); }
+  const plain = findBoot(SONG, {host: true}), p2 = {p: false}; plain.document.emit('keydown', {key: 'f', preventDefault: () => { p2.p = true; }}); assert.equal(p2.p, false, 'plain F is typing'); const sh = {p: false}; plain.document.emit('keydown', {key: 'f', metaKey: true, shiftKey: true, preventDefault: () => { sh.p = true; }}); assert.equal(sh.p, false, 'Shift-Cmd-F is left alone');
+});
+test('Find and Replace: styles for the panel, the one-row wide layout, the Export label under 480 px, and a dashed ring for disabled buttons in B&W', () => {
+  const css = read('css/styles.css');
+  assert.match(css, /\.find-panel \{ display: grid; gap: 0\.5rem;/); assert.match(css, /\.find-field input \{[^}]*font-size: 1rem;/, '16px, so iOS does not zoom');
+  assert.match(css, /@media \(min-width: 900px\) \{\s*\.find-panel \{ display: flex; align-items: center; \}\s*\.find-row \{ display: contents; \}/, 'one row on a wide screen');
+  assert.ok(css.indexOf('.find-panel {') < css.indexOf('/* B&W overrides.'), 'before the B&W block, which may not hold faded values');
+  assert.match(css, /:root\[data-tone="hc-bw"\] \.find-btn\[aria-disabled="true"\] \{ opacity: 1; outline: 2px dashed var\(--bg\); outline-offset: -4px; \}/);
+  assert.match(css, /@media \(max-width: 479px\) \{\s*#save:not\(\.flashing\) #saveLabel \{ display: none; \}/, 'seven icons fit at 393 pt');
 });

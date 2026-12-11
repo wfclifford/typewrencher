@@ -6,8 +6,9 @@
  *   - a mark on the word the Rhymes panel is checking (setMark), and
  *   - a block cursor in the retro tones (setCaret), drawn at the caret while the editor has focus and nothing is selected, and
  *   - a box around each bracketed note such as [Chorus] or [x2] (setNotes), the same matched pairs on one line that the syllable
- *     counter leaves out (js/syllables.js).
- * Only <mark>, .bnote and .bc elements are visible (css/styles.css); the layer never takes taps. It is rebuilt on every change, so a
+ *     counter leaves out (js/syllables.js), and
+ *   - the current Find match (setFind): an inverted block, drawn in its own element so it can sit over the rhyme mark.
+ * Only <mark>, .fmark, .bnote and .bc elements are visible (css/styles.css); the layer never takes taps. It is rebuilt on every change, so a
  * fresh cursor restarts its blink and stays solid while you type.
  */
 (function (root) {
@@ -21,14 +22,15 @@
     return out;
   }
 
-  // Fill `el` with `value`, marking [mark.start, mark.end), boxing each note range, and putting the cursor cell at `caret`
-  // (an index, or null).
-  function paint(doc, el, value, mark, caret, notes) {
+  // Fill `el` with `value`, marking [mark.start, mark.end), boxing each note range, putting the cursor cell at `caret`
+  // (an index, or null) and drawing the current Find match [find.start, find.end) as an inverted block.
+  function paint(doc, el, value, mark, caret, notes, find) {
     el.textContent = '';
     const len = value.length;
     const markOk = mark && mark.end > mark.start && mark.start >= 0 && mark.end <= len;
+    const findOk = find && find.end > find.start && find.start >= 0 && find.end <= len;
     notes = notes || [];
-    if (!markOk && caret === null && !notes.length) return;
+    if (!markOk && !findOk && caret === null && !notes.length) return;
 
     function plain(parent, a, b) { if (b > a) parent.appendChild(doc.createTextNode(value.slice(a, b))); }
     function eol(parent) { const s = doc.createElement('span'); s.className = 'bc eol'; parent.appendChild(s); }
@@ -45,13 +47,22 @@
       plain(parent, caret, b);
     }
     // value[a, b), with the rhyme mark wherever it falls inside.
-    function range(parent, a, b) {
+    function markRange(parent, a, b) {
       if (b <= a) return;
       if (!markOk || mark.end <= a || mark.start >= b) return emit(parent, a, b);
       const s = Math.max(a, mark.start), e = Math.min(b, mark.end);
       emit(parent, a, s);
       const m = doc.createElement('mark'); emit(m, s, e); parent.appendChild(m);
       emit(parent, e, b);
+    }
+    // value[a, b), with the Find match wherever it falls inside; the rhyme mark can sit inside it.
+    function range(parent, a, b) {
+      if (b <= a) return;
+      if (!findOk || find.end <= a || find.start >= b) return markRange(parent, a, b);
+      const s = Math.max(a, find.start), e = Math.min(b, find.end);
+      markRange(parent, a, s);
+      const f = doc.createElement('span'); f.className = 'fmark'; markRange(f, s, e); parent.appendChild(f);
+      markRange(parent, e, b);
     }
 
     let pos = 0;
@@ -67,14 +78,14 @@
 
   function create(opts) {
     const ta = opts.textarea, el = opts.el, doc = opts.document || document;
-    let mark = null, caretOn = false, notesOn = false, queued = false, empty = true;
+    let mark = null, find = null, caretOn = false, notesOn = false, queued = false, empty = true;
 
     function draw() {
       queued = false;
       const caret = caretOn && doc.activeElement === ta && ta.selectionStart === ta.selectionEnd ? ta.selectionStart : null;
       const notes = notesOn ? noteRanges(ta.value) : [];
-      if (!mark && caret === null && !notes.length) { if (!empty) { el.textContent = ''; empty = true; } return; }
-      paint(doc, el, ta.value, mark, caret, notes); empty = false;
+      if (!mark && !find && caret === null && !notes.length) { if (!empty) { el.textContent = ''; empty = true; } return; }
+      paint(doc, el, ta.value, mark, caret, notes, find); empty = false;
       el.scrollTop = ta.scrollTop; el.scrollLeft = ta.scrollLeft;
     }
     function schedule() {
@@ -89,10 +100,11 @@
     doc.addEventListener('selectionchange', onSelection);
     return {
       setMark: function (m) { mark = m ? { start: m.start, end: m.end } : null; draw(); },
+      setFind: function (m) { find = m ? { start: m.start, end: m.end } : null; draw(); },
       setCaret: function (on) { caretOn = !!on; draw(); },
       setNotes: function (on) { notesOn = !!on; draw(); },
       refresh: draw,
-      destroy: function () { doc.removeEventListener('selectionchange', onSelection); mark = null; caretOn = false; draw(); }
+      destroy: function () { doc.removeEventListener('selectionchange', onSelection); mark = null; find = null; caretOn = false; draw(); }
     };
   }
 

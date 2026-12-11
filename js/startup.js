@@ -12,7 +12,7 @@
   const EXPECTED = [
     ['license.js', 'CMU_LICENSE'], ['version.js', 'AppVersion'], ['preferences.js', 'AppPreferences'], ['syllables.js', 'SyllableCounter'],
     ['rhymes.js', 'Rhymes'], ['mirror.js', 'AppMirror'], ['rhymes-ui.js', 'RhymePanel'], ['dictionary.js', 'CMUDictionary'],
-    ['host.js', 'AppHost'], ['editor.js', 'AppEditor'], ['dialogs.js', 'AppDialogs']
+    ['host.js', 'AppHost'], ['find.js', 'AppFind'], ['editor.js', 'AppEditor'], ['dialogs.js', 'AppDialogs']
   ];
   function check() {
     if (document.documentElement.getAttribute('data-ready') === '1') return;
