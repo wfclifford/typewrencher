@@ -7,6 +7,7 @@
     'syl-totals': 'off', 'syl-cmudict-enabled': 'on', 'syl-supplement': 'on', 'syl-rhymes': 'on',
     'syl-rhymes-open': 'on', 'syl-rhymes-type': 'perfect', 'syl-rhymes-include-rich': 'off',
     'syl-rhymes-lock': 'on', 'syl-width': 'standard',
+    'syl-tab': 'focus', 'syl-tabwidth': '4', // what the Tab key does in the editor, and how wide a tab is (1 to 8)
     'syl-files': 'off', // Mac app only: the files drawer beside the text
     'syl-keepdraft': 'on' // browser only: keep a draft of the text in this browser
   });
@@ -16,6 +17,8 @@
     'syl-font': ['serif', 'sans', 'mono'],
     'syl-rhymes-type': ['perfect', 'near'],
     'syl-width': ['narrow', 'standard', 'wide'],
+    'syl-tab': ['focus', 'tab', 'spaces'],
+    'syl-tabwidth': ['1', '2', '3', '4', '5', '6', '7', '8'],
     'syl-textsize': ['0', '1', '2', '3', '4', '5', '6']
   };
   for (const key of ['syl-wrap', 'syl-notes', 'syl-counts', 'syl-totals', 'syl-cmudict-enabled', 'syl-supplement', 'syl-rhymes', 'syl-rhymes-open', 'syl-rhymes-include-rich', 'syl-rhymes-lock', 'syl-files', 'syl-keepdraft']) {

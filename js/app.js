@@ -403,6 +403,105 @@
   });
   window.addEventListener("resize", function () { if (wrapOn) render(); });
   setWrap(load("syl-wrap") !== "off");
+
+  // Tab key (Settings, Display Options). "focus" leaves Tab alone, so it moves to the next control as on any page; "tab" types a tab
+  // character; "spaces" types as many spaces as the tab width. The one width (1 to 8) is also how wide a tab character looks (--tab in
+  // css/styles.css, shared by the editor, its measuring copy and the mirror layer so the highlights stay aligned). With text selected,
+  // Tab indents the lines the selection touches and never replaces the selected text; Shift+Tab takes one level off. Escape, then Tab,
+  // moves on, so a keyboard user is never trapped in the editor.
+  var tabMode = "focus", tabWidth = 4, tabReleased = false;
+  var tabChoices = document.querySelectorAll("[data-tab-choice]");
+  var tabDown = document.getElementById("tabDown"), tabUp = document.getElementById("tabUp"), tabOut = document.getElementById("tabWidthOut");
+  function setTabMode(m) {
+    tabMode = m === "tab" || m === "spaces" ? m : "focus";
+    tabReleased = false;
+    tabChoices.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-tab-choice") === tabMode ? "true" : "false"); });
+  }
+  function setTabWidth(n) {
+    var w = Math.round(n);
+    if (isNaN(w)) w = 4;
+    tabWidth = Math.max(1, Math.min(8, w));
+    root.style.setProperty("--tab", String(tabWidth));
+    tabOut.textContent = tabWidth + (tabWidth === 1 ? " character" : " characters");
+    tabDown.disabled = tabWidth === 1;
+    tabUp.disabled = tabWidth === 8;
+  }
+  tabChoices.forEach(function (b) {
+    b.addEventListener("click", function () {
+      setTabMode(b.getAttribute("data-tab-choice"));
+      store("syl-tab", tabMode);
+      var how = tabMode === "tab" ? "types a tab" : "types " + tabWidth + (tabWidth === 1 ? " space" : " spaces");
+      say(tabMode === "focus" ? "The Tab key moves to the next control." : "The Tab key now " + how + ". Press Escape, then Tab, to move on.");
+    });
+  });
+  function stepTab(d) {
+    setTabWidth(tabWidth + d);
+    store("syl-tabwidth", String(tabWidth));
+    if (tabDown.disabled && d < 0) tabUp.focus();
+    if (tabUp.disabled && d > 0) tabDown.focus();
+    render(); // a different width wraps lines differently
+    say("Tab width " + tabWidth + (tabWidth === 1 ? " character." : " characters."));
+  }
+  tabDown.addEventListener("click", function () { stepTab(-1); });
+  tabUp.addEventListener("click", function () { stepTab(1); });
+  setTabMode(load("syl-tab"));
+  setTabWidth(parseInt(load("syl-tabwidth"), 10));
+
+  // Replaces [start, end) the way typing would, so Undo keeps working, and leaves the selection at [selStart, selEnd].
+  function typeOver(start, end, text, selStart, selEnd) {
+    ed.focus();
+    ed.setSelectionRange(start, end);
+    var ok = false;
+    try { ok = typeof document.execCommand === "function" && document.execCommand("insertText", false, text); } catch (_) {}
+    if (!ok) {
+      ed.value = ed.value.slice(0, start) + text + ed.value.slice(end);
+      ed.dispatchEvent(new Event("input", { bubbles: true })); // the app recounts, updates Export and tells the native side
+    }
+    ed.setSelectionRange(selStart, selEnd);
+  }
+  // Where a position in the old text lands after the edits [{ at, del, ins }]: text taken out before it pulls it back, text put in
+  // before it pushes it on. A selection's start stays at the start of a line that was indented, so the new indent is inside it.
+  function afterEdits(p, edits, isStart) {
+    var shift = 0;
+    edits.forEach(function (e) {
+      if (e.del) { if (p >= e.at + e.del) shift -= e.del; else if (p > e.at) shift -= p - e.at; }
+      else if (p > e.at || (p === e.at && !isStart)) shift += e.ins;
+    });
+    return p + shift;
+  }
+  function tabEdit(back) {
+    var v = ed.value, a = ed.selectionStart, b = ed.selectionEnd;
+    var unit = tabMode === "spaces" ? new Array(tabWidth + 1).join(" ") : "\t";
+    if (!back && a === b) { typeOver(a, a, unit, a + unit.length, a + unit.length); return; } // nothing selected: type it at the caret
+    var first = a === 0 ? 0 : v.lastIndexOf("\n", a - 1) + 1;
+    var last = v.indexOf("\n", b > a && v.charAt(b - 1) === "\n" ? b - 1 : b); // a selection ending just after a line break leaves the next line alone
+    if (last < 0) last = v.length;
+    var lines = v.slice(first, last).split("\n"), edits = [], at = first;
+    var changed = lines.map(function (line) {
+      var start = at, out = line;
+      at += line.length + 1;
+      if (!back) {
+        if (line || lines.length === 1) { out = unit + line; edits.push({ at: start, del: 0, ins: unit.length }); } // blank lines in a block stay blank
+      } else {
+        var n = line.charAt(0) === "\t" ? 1 : 0;
+        if (!n) while (n < tabWidth && line.charAt(n) === " ") n++;
+        if (n) { out = line.slice(n); edits.push({ at: start, del: n, ins: 0 }); }
+      }
+      return out;
+    }).join("\n");
+    if (!edits.length) return; // nothing to indent, or no indent to take off
+    typeOver(first, last, changed, afterEdits(a, edits, true), afterEdits(b, edits, false));
+  }
+  ed.addEventListener("keydown", function (e) {
+    if (tabMode === "focus" || e.isComposing || ed.readOnly) return;
+    if (e.key === "Escape") { tabReleased = true; return; } // Escape, then Tab (or Shift+Tab) moves on
+    if (e.key === "Shift") return;
+    if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey) { tabReleased = false; return; }
+    if (tabReleased) { tabReleased = false; return; }
+    e.preventDefault();
+    tabEdit(e.shiftKey);
+  });
+  ed.addEventListener("blur", function () { tabReleased = false; });
   // Bracketed notes ([Chorus], [x2]) get a box in the mirror layer; the same matched pairs are left out of the counts.
   var notesBox = document.getElementById("notesToggle");
   function setNotes(on) { notesBox.checked = on; if (mirror) mirror.setNotes(on); }
@@ -1225,6 +1324,7 @@
     Object.keys(d).forEach(k => store(k, d[k]));
     setWrap(d['syl-wrap'] !== 'off'); setNotes(d['syl-notes'] !== 'off'); setWidth(d['syl-width']); setFont(d['syl-font']); setTheme(d['syl-theme']); setTone(d['syl-tone']);
     setSize(parseInt(d['syl-textsize'], 10));
+    setTabMode(d['syl-tab']); setTabWidth(parseInt(d['syl-tabwidth'], 10));
     setCounts(d['syl-counts'] === 'on'); setTotals(d['syl-totals'] === 'on');
     useDictionary.checked = d['syl-cmudict-enabled'] !== 'off';
     useSupplement.checked = d['syl-supplement'] !== 'off';

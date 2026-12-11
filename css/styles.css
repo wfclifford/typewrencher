@@ -82,7 +82,7 @@ header { display: flex; align-items: center; justify-content: flex-end; gap: 1re
   background: transparent; color: var(--ink); outline: none;
   font: 400 var(--fs)/var(--lh) var(--serif);
   padding: var(--pad) var(--pad) var(--pad) 1rem;
-  white-space: pre; overflow: auto; tab-size: 4;
+  white-space: pre; overflow: auto; tab-size: var(--tab, 4);
 }
 /* Same wrapping rules in the text box and its hidden measuring copy. */
 #ed, #measure, #hl { letter-spacing: normal; word-spacing: normal; word-break: normal; text-transform: none; }
@@ -412,7 +412,7 @@ html:not([data-host="mac"]) .icon-app, html[data-host="mac"] .icon-web { display
 #measure {
   position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none;
   padding: 0 var(--pad) 0 1rem; box-sizing: border-box;
-  font: 400 var(--fs)/var(--lh) var(--serif); white-space: pre-wrap; overflow-wrap: break-word; tab-size: 4;
+  font: 400 var(--fs)/var(--lh) var(--serif); white-space: pre-wrap; overflow-wrap: break-word; tab-size: var(--tab, 4);
 }
 #measure div { min-height: var(--lh); }
 #ed.wrap { white-space: pre-wrap; overflow-wrap: break-word; }
@@ -426,7 +426,7 @@ html:not([data-host="mac"]) .icon-app, html[data-host="mac"] .icon-web { display
   display: block; width: 100%; height: 100%; margin: 0; border: 0; box-sizing: border-box; pointer-events: none;
   color: transparent; background: transparent; overflow: auto; scrollbar-color: transparent transparent; user-select: none;
   font: 400 var(--fs)/var(--lh) var(--serif); padding: var(--pad) var(--pad) var(--pad) 1rem;
-  white-space: pre; tab-size: 4; text-transform: none;
+  white-space: pre; tab-size: var(--tab, 4); text-transform: none;
 }
 #hl::-webkit-scrollbar { background: transparent; }
 #hl::-webkit-scrollbar-thumb { background: transparent; }
@@ -725,6 +725,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   font-size: .8rem;
   line-height: 1.45;
 }
+
+/* A segmented control that shares a stack with its hint (Tab key) stays as wide as its buttons, like the others, with room below it. */
+.opt-stack > .seg { align-self: flex-start; margin-bottom: .4rem; }
 
 .opt-foot {
   display: flex;
