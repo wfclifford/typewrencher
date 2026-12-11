@@ -726,8 +726,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   line-height: 1.45;
 }
 
-/* A segmented control that shares a stack with its hint (Tab key) stays as wide as its buttons, like the others, with room around it. */
-.opt-stack > .opt-label + .seg { align-self: flex-start; margin: .3rem 0 .4rem; }
+/* A segmented control that shares a stack with its hint (Tab key) stays as wide as its buttons, like the others, with room below it. */
+.opt-stack > .seg { align-self: flex-start; margin-bottom: .4rem; }
 
 .opt-foot {
   display: flex;

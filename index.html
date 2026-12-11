@@ -28,7 +28,7 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/styles.css?v=17c7de831b">
+<link rel="stylesheet" href="css/styles.css?v=3d9891ae67">
 </head>
 <body>
 <main class="app">
@@ -198,9 +198,16 @@
           <div class="opt-label">Editor</div>
           <label class="switch"><input id="wrapToggle" type="checkbox" role="switch" checked><span class="switch-ui" aria-hidden="true"></span><span>Wrap long lines</span></label>
         </div>
-        <div class="opt opt-solo" id="tabOpt">
+        <div class="opt">
+          <div class="opt-label">Brackets</div>
           <div class="opt-stack">
-            <div class="opt-label" id="lblTab">Tab key</div>
+            <label class="switch"><input id="notesToggle" type="checkbox" role="switch" checked aria-describedby="notesHint"><span class="switch-ui" aria-hidden="true"></span><span>Mark [bracketed] notes</span></label>
+            <p class="opt-hint" id="notesHint">Boxes notes like [Chorus] or [x2] so they stand out. Notes are never counted.</p>
+          </div>
+        </div>
+        <div class="opt" id="tabOpt">
+          <div class="opt-label" id="lblTab">Tab key</div>
+          <div class="opt-stack">
             <div class="seg" role="group" aria-labelledby="lblTab" aria-describedby="tabHint">
               <button type="button" data-tab-choice="focus" aria-pressed="true">Moves on</button>
               <button type="button" data-tab-choice="tab" aria-pressed="false">Tab</button>
@@ -215,12 +222,6 @@
             <button type="button" id="tabDown" aria-label="Narrower tabs"><span aria-hidden="true">−</span></button>
             <div class="stepper-mid"><output id="tabWidthOut" for="tabDown tabUp">4 characters</output></div>
             <button type="button" id="tabUp" aria-label="Wider tabs"><span aria-hidden="true">+</span></button>
-          </div>
-        </div>
-        <div class="opt opt-solo">
-          <div class="opt-stack">
-            <label class="switch"><input id="notesToggle" type="checkbox" role="switch" checked aria-describedby="notesHint"><span class="switch-ui" aria-hidden="true"></span><span>Mark [bracketed] notes</span></label>
-            <p class="opt-hint" id="notesHint">Boxes notes like [Chorus] or [x2] so they stand out. Notes are never counted.</p>
           </div>
         </div>
       </div>
@@ -343,7 +344,7 @@
 
 <script defer src="js/startup.js?v=aa75dd7e95"></script>
 <script defer src="js/license.js?v=874a19f480"></script>
-<script defer src="js/version.js?v=de630b900e"></script>
+<script defer src="js/version.js?v=b1f0146e80"></script>
 <script defer src="js/preferences.js?v=240b823907"></script>
 <script defer src="js/syllables.js?v=676091b79e"></script>
 <script defer src="js/rhymes.js?v=923679a75b"></script>

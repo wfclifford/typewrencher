@@ -2861,5 +2861,5 @@ test('Tab key: one width sets how wide a tab looks in the editor, its measuring 
   const html = read('index.html'), acc = html.slice(html.indexOf('<summary>Display Options</summary>'), html.indexOf('</details>', html.indexOf('<summary>Display Options</summary>')));
   assert.match(acc, /id="lblTab">Tab key<\/div>/); assert.match(acc, /data-tab-choice="focus" aria-pressed="true">Moves on</); assert.match(acc, /aria-describedby="tabHint"/);
   assert.match(acc, /Press Escape, then Tab, to move on\./); assert.match(acc, /id="tabDown" aria-label="Narrower tabs"/); assert.match(acc, /id="tabUp" aria-label="Wider tabs"/);
-  assert.ok(acc.indexOf('wrapToggle') < acc.indexOf('lblTab') && acc.indexOf('lblTab') < acc.indexOf('notesToggle'), 'after Wrap long lines, before the notes switch');
+  assert.ok(acc.indexOf('wrapToggle') < acc.indexOf('notesToggle') && acc.indexOf('notesToggle') < acc.indexOf('lblTab'), 'Wrap long lines, then Brackets, then the Tab key');
 });
