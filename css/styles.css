@@ -515,9 +515,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 /* Very narrow (Slide Over, about 320px): the idle Export label is hidden so the five buttons fit on one row. The button
    keeps its accessible name and is still 44px wide; "Done" brings the label back while it flashes, and a failure shows in the Name row. */
 .fname-note { display: none; }
-@media (max-width: 359px) {
+@media (max-width: 479px) {
   #save:not(.flashing) #saveLabel { display: none; }
   #save:not(.flashing) { min-width: var(--hit); justify-content: center; }
+}
+@media (max-width: 359px) {
   /* A failed save shows beside the field, in place of "Name", so the buttons row stays on one line. */
   .savebox.flash-error .fname-text { display: none; }
   .savebox.flash-error .fname-note { display: inline; flex: none; white-space: nowrap; color: var(--ink); font-weight: 600; }
@@ -1137,6 +1139,25 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
   .dict-chip { gap: .3rem; }
 }
 
+/* Find and Replace (js/find.js, wired in js/app.js): a panel under the header that pushes the text down. Two rows on a phone; one row from
+   900 px. The fields are 16px so iOS does not zoom into them. */
+.find-panel { display: grid; gap: 0.5rem; padding: 0.5rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--sheet); }
+.find-row { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.find-field { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; height: var(--hit); padding: 0 0.65rem; border: 1px solid var(--edge); border-radius: 6px; }
+.find-field:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.find-field input { flex: 1 1 auto; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-size: 1rem; outline: none; }
+.find-field input::placeholder { color: var(--muted); opacity: 1; }
+.find-count { flex: none; color: var(--muted); font: 0.8rem/1 var(--sans); white-space: nowrap; }
+.find-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; min-height: var(--hit); padding: 0 0.7rem; font-size: 0.875rem; white-space: nowrap; }
+.find-btn svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.find-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+@media (min-width: 900px) {
+  .find-panel { display: flex; align-items: center; }
+  .find-row { display: contents; }
+  .find-panel .find-field { flex: 1 1 0; }
+  #findClose { order: 9; }
+}
+
 /* B&W overrides. Inverted solids use --ink as the fill and --bg as the glyph/text color, which is
    black with white icons in light and white with black icons in dark. Anything that would render as
    a gray (muted text, opacity, translucent scrims and shadows, UA progress track) is replaced by a
@@ -1150,6 +1171,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 :root[data-tone="hc-bw"] #save:hover:not([aria-disabled="true"]) { border-color: var(--ink); }
 /* Disabled is a dashed inner ring, not a faded gray. */
 :root[data-tone="hc-bw"] :is(.clear, #save)[aria-disabled="true"] { opacity: 1; outline: 2px dashed var(--bg); outline-offset: -4px; }
+:root[data-tone="hc-bw"] .find-btn[aria-disabled="true"] { opacity: 1; outline: 2px dashed var(--bg); outline-offset: -4px; }
 :root:is([data-tone="hc-bw"], [data-tone="terminal"], [data-tone="amber"], [data-tone="hc-yellow"], [data-tone="eink"]) :is(.seg button, .stepper button):disabled { opacity: 1; border-style: dashed; }
 :root[data-tone="hc-bw"] #clearBtn.armed { background: var(--bg); color: var(--ink); border: 3px double var(--ink); }
 :root:is([data-tone="hc-bw"], [data-tone="terminal"], [data-tone="amber"], [data-tone="hc-yellow"], [data-tone="eink"]) dialog { border: 2px solid var(--ink); }
@@ -1278,6 +1300,9 @@ html.kb .rhyme-hint, html.kb .rhyme-more { display: none; }
 #hl .bc.eol { position: relative; background: transparent; }
 #hl .bc.eol::after { content: ""; position: absolute; left: 0; top: 0; width: 0.6em; height: 1.2em; background: var(--ink); }
 @media (prefers-reduced-motion: reduce) { #hl .bc { animation: none; } }
+/* The current Find match: an inverted block like the cursor cell, in every tone. The layer's own glyphs (same font, size and wrapping as the
+   editor's) are drawn over the editor's, so the text stays crisp. No padding or margin, so the text keeps lining up. */
+#hl .fmark { background: var(--ink); color: var(--bg); border-radius: 2px; }
 
 /* Page width (wide windows only; Standard is the original 62rem). The control is hidden below 800px, and the setting only applies there too. */
 @media (max-width: 799px) { #widthOpt { display: none; } }
@@ -1308,7 +1333,7 @@ html[data-perf="on"] .perf-exit {
 html[data-perf="on"] .perf-exit::before { content: ""; position: absolute; inset: 0.3rem; border: 1px solid var(--edge); border-radius: 50%; background: var(--bg); }
 html[data-perf="on"] .perf-exit svg { position: relative; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html[data-perf="on"] header > :not(#perfExit), html[data-perf="on"] #stripBar, html[data-perf="on"] #rhymeDock,
-html[data-perf="on"] footer, html[data-perf="on"] .files-panel, html[data-perf="on"] #hostNote { display: none; }
+html[data-perf="on"] footer, html[data-perf="on"] .files-panel, html[data-perf="on"] #hostNote, html[data-perf="on"] .find-panel { display: none; }
 html[data-perf="on"] #hl { visibility: hidden; }
 html[data-perf="on"] #hl .bnote { visibility: visible; } /* notes keep their box */
 html[data-perf="on"] #gutter { display: none; }
